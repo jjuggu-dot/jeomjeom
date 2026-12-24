@@ -10,6 +10,19 @@ let ctm=0;const cancel=()=>{clearTimeout(ctm);cnt=0;$('cnt').hidden=true;ui()};
 $('tim').onclick=()=>{S.timer={0:3,3:10,10:0}[S.timer]??0;keep();ui();say(S.timer?`${S.timer}초 뒤에 찍어요`:'타이머를 껐어요',1500)};
 $('fit').onclick=()=>{S.ratio={full:'3:4','3:4':'1:1'}[S.ratio]||'full';keep();ui()};
 $('snd').onclick=()=>{const e=$('out').querySelector('video');if(!e)return;e.muted=!e.muted;e.play().catch(()=>{});$('snd').innerHTML=pix(ICON[e.muted?'mute':'spk'].split('/'),2)};
+$('gridBtn').onclick=()=>{S.grid=!S.grid;keep();ui();say(S.grid?'구도 가이드를 켰어요':'구도 가이드를 껐어요',1200)};
+// 수평계: 중력 방향을 화면 위에서의 각도로 바꿈. 폰을 세우거나 눕혀 들어도 맞고, 바닥이나 하늘을 볼 때는 재지 않음
+const tilt=e=>{if(e.beta==null||e.gamma==null)return;const r=Math.PI/180,x=-Math.cos(e.beta*r)*Math.sin(e.gamma*r),y=Math.sin(e.beta*r),flat=Math.hypot(x,y)<.3;
+    let a=flat?0:Math.atan2(x,y)/r-(screen.orientation?.angle??window.orientation??0);a=((a+180)%360+360)%360-180;
+    $('level').firstElementChild.style.transform=`translate(-50%,-50%) rotate(${a.toFixed(1)}deg)`;$('level').classList.toggle('steady',!flat&&Math.abs(a-Math.round(a/90)*90)<1.5)},
+  needAsk=typeof window.DeviceOrientationEvent?.requestPermission==='function';
+$('levelBtn').onclick=async()=>{
+  if(S.level)removeEventListener('deviceorientation',tilt);
+  else{if(!window.DeviceOrientationEvent||!navigator.maxTouchPoints)return say('이 기기에서는 수평계를 쓸 수 없어요',2500);
+    if(needAsk)try{if(await DeviceOrientationEvent.requestPermission()!=='granted')throw 0}catch{return say('수평계를 쓰려면 동작 센서 권한을 허용해 주세요',3000)}
+    addEventListener('deviceorientation',tilt)}
+  S.level=!S.level;keep();ui();say(S.level?'수평이 맞으면 선이 초록색이 돼요':'수평계를 껐어요',S.level?2200:1200)};
+if(S.level){if(needAsk)S.level=false;else addEventListener('deviceorientation',tilt)}   // 아이폰은 열 때마다 센서 권한을 다시 받아야 함
 let swiped=0;
 const sheet=o=>{if(open!==o){open=o;ui();if(o)seek()}},seek=()=>document.querySelectorAll('.strip:not([hidden]) .tile[aria-pressed=true]').forEach(b=>b.parentNode.scrollLeft=b.offsetLeft-b.parentNode.offsetLeft-140);
 // 화면을 누른 채 위아래로 끌면 노출, 좌우로 천천히 끌면 대비, 빠르게 휙 넘기면 비디오와 사진 전환. 두 번 톡톡 치면 원래대로. 맨 아래에서 위로 밀면 효과 창
@@ -33,7 +46,11 @@ $('flip').onclick=async()=>{front=!front;stream?.getTracks().forEach(t=>t.stop()
   if(front&&S.kind!=='fc'){autoFc=true;set('kind','fc');say('셀카라서 인물 효과로 바꿨어요',2500)}else if(!front&&autoFc&&S.kind==='fc'){autoFc=false;set('kind',S.land)}};
 $('pick').onclick=()=>$('fAny').click();
 for(const i of['fAny','fPho','fVid'])$(i).onchange=e=>{load(e.target.files[0]);e.target.value=''};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(src.k==='live'&&!made)cam.play().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return stop();awake(want);if(src.k==='live'&&!made)cam.play().catch(()=>{})});
+// 컴퓨터 단축키: 스페이스 촬영, F 앞뒤 전환, E 효과, T 타이머, Esc 닫기. 화면에 보이는 버튼만 눌림
+document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const a=document.activeElement;if(a?.matches('input:not([type=range])')||e.code==='Space'&&a?.matches('button:focus-visible'))return;
+  const hit=i=>{const b=$(i);if(b.offsetParent&&getComputedStyle(b).visibility!=='hidden'){e.preventDefault();b.click()}};
+  if(e.code==='Escape')return open?sheet(false):hit('back');if(e.code==='KeyE'&&open)return sheet(false);const i={Space:'shot',KeyF:'flip',KeyE:'fx',KeyT:'tim'}[e.code];if(i)hit(i)});
 
 // ---------- 저장 ----------
 let dl=null;

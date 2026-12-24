@@ -8,7 +8,7 @@ const PATS={check:{n:'픽셀'},bayer:{n:'레트로'}};
 const COLS={auto:{n:'달빛',b:'#10152e',i:'#e4ecff',k:'#ffb3cf'},mono:{n:'흑백',b:'#0d0d0d',i:'#f6f6f6'},night:{n:'밤하늘',b:'#222a3d',i:'#eef2e1'},mint:{n:'민트',b:'#07181f',i:'#dff7d0'},
   cherry:{n:'체리',b:'#4a0a1c',i:'#fff1ea',k:'#c8b8e8'},cobalt:{n:'코발트',b:'#1a35c9',i:'#f2f4ff',k:'#9fc3ff'},rain:{n:'비 오는 밤',b:'#2b2833',i:'#ffc0b0',p:['#2b2833','#333d5a','#467a98','#f07f92','#ffc0b0'],g:1.35,k:'#f07f92'},color:{n:'컬러',b:'#000000',i:'#ffffff'}};
 const FACES={glow:{n:'밤빛'},soft:{n:'뽀얀'}};
-let S={kind:'px',land:'px',face:'glow',colF:'auto',ev:0,hue:0,timer:0,ratio:'full',pat:'check',star:true,set:'basic',col:'night',det:80,con:115,own:'사랑해',mode:'photo'};
+let S={kind:'px',land:'px',face:'glow',colF:'auto',ev:0,hue:0,timer:0,ratio:'full',pat:'check',star:true,set:'basic',col:'night',det:80,con:115,own:'사랑해',mode:'photo',grid:false,level:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ascii-cam')||'{}'))}catch{}
 S.hue=0;if(!PATS[S.pat])S.pat='check';if(!FACES[S.face])S.face='glow';if(!COLS[S.colF]||S.colF==='cherry'||S.colF==='cobalt')S.colF='auto';if(!COLS[S.col]||S.col==='auto')S.col='night';
 if(!SETS[S.set])S.set='basic'; if(!COLS[S.col])S.col='night';

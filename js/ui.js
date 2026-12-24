@@ -5,7 +5,7 @@ dvid.setAttribute('playsinline','');dvid.src='assets/demo.mp4';const calm=matchM
 const demo=()=>dvid.readyState>1&&!dvid.paused?dvid:dimg.complete&&dimg.naturalWidth?dimg:null,playDemo=()=>{if(!calm)dvid.play().catch(()=>{})};
 
 // ---------- 픽셀 아이콘 ----------
-const ICON={fx:'....#....../....#....../...###...#./...###..###/#######..#./...###...../...###...../....#...#../....#..###./.........#..',d1:'####/####/####/####',d2:'#.#.#.#/......./#.#.#.#/......./#.#.#.#/......./#.#.#.#',up:'....#..../...###.../..#####../.###.###./###...###',clock:'...#####.../..#.....#../.#...#...#./#....#....#/#....#....#/#....###..#/#.........#/#.........#/.#.......#./..#.....#../...#####...',spk:'....#....../...##...#../#####.#..#./#####..#.#./#####..#.#./#####.#..#./...##...#../....#......',mute:'....#....../...##.#...#/#####..#.#./#####...#../#####...#../#####..#.#./...##.#...#/....#......',tree:'....###..../...#####.../..#######../..#######../.#########./.####.####./..##.#.##../....###..../.....#...../.....#...../..#######..',
+const ICON={fx:'....#....../....#....../...###...#./...###..###/#######..#./...###...../...###...../....#...#../....#..###./.........#..',d1:'####/####/####/####',d2:'#.#.#.#/......./#.#.#.#/......./#.#.#.#/......./#.#.#.#',up:'....#..../...###.../..#####../.###.###./###...###',grid:'...#...#.../...#...#.../...#...#.../###########/...#...#.../...#...#.../...#...#.../###########/...#...#.../...#...#.../...#...#...',level:'#.........#/#.........#/#...###...#/#####.#####/#...###...#/#.........#/#.........#',clock:'...#####.../..#.....#../.#...#...#./#....#....#/#....#....#/#....###..#/#.........#/#.........#/.#.......#./..#.....#../...#####...',spk:'....#....../...##...#../#####.#..#./#####..#.#./#####..#.#./#####.#..#./...##...#../....#......',mute:'....#....../...##.#...#/#####..#.#./#####...#../#####...#../#####..#.#./...##.#...#/....#......',tree:'....###..../...#####.../..#######../..#######../.#########./.####.####./..##.#.##../....###..../.....#...../.....#...../..#######..',
 man:'...#####.../..#######../..##...##../..#.....#../..#.#.#.#../..#.....#../...#...#.../....###..../..#######../.#########./.#########.',
 star:'....#..../....#..../....#..../...###.../#########/...###.../....#..../....#..../....#....',pic:'###########/#.........#/#......##.#/#......##.#/#..#......#/#.###...#.#/#####.#####/#.#.#.#.#.#/##.#.#.#.##/#.#.#.#.#.#/###########',
 flip:'...#####...#/..#.....#.##/.#.......###/.#......####/............/............/####......#./###.......#./##.#.....#../#...#####...',
@@ -27,11 +27,19 @@ const say=(t,ms)=>{clearTimeout(tip);$('note').textContent=t;$('note').hidden=!t
 const prog=f=>{$('pt').textContent=Math.round(f*100)+'%';$('pg').firstElementChild.style.width=f*100+'%'};
 const nameNow=()=>S.kind==='fc'?FACES[S.face].n:S.kind==='tx'?SETS[S.set].n:PATS[S.pat].n;
 const PAR={det:['세밀도',30,180]};
+// 녹화하고 변환하는 동안에는 화면이 저절로 꺼지지 않게 함
+let lock=null,asking=false,want=false;
+async function awake(on){want=on;if(asking)return;if(on&&!lock&&!document.hidden){asking=true;try{const l=lock=await navigator.wakeLock.request('screen');l.onrelease=()=>{if(lock===l)lock=null}}catch{}asking=false}
+  if(!want&&lock){lock.release().catch(()=>{});lock=null}}
+// 구도 가이드와 수평계를 실제 사진이 찍히는 자리에 맞춤
+let boxK='';
+function guide(){const v=$('view'),W=$('scr').clientWidth,H=$('scr').clientHeight,full=v.classList.contains('fill'),k=[v.width,v.height,W,H,full,open].join();if(k===boxK)return;boxK=k;
+  const s=Math.min(W/v.width,H/v.height),w=full?W:v.width*s,h=full?H:v.height*s;for(const i of['grid','level'])$(i).style.cssText=`left:${(W-w)/2}px;top:${full?0:(H-h)*(open?.14:.32)}px;width:${w}px;height:${h}px`}
 function ui(){
   const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',edit=shoot||st==='done';
   on('hi',st==='home'&&!open);on('wait',st==='conv');on('out',st==='done'&&!stale);$('view').style.visibility=st==='done'&&!stale?'hidden':'';on('rec',st==='rec');
   $('view').classList.toggle('fill',S.ratio==='full'&&(src.k==='demo'||src.k==='live'));
-  on('flip',st==='live'&&src.k==='live');on('tim',shoot);on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('back',st==='done'||st==='conv');
+  on('flip',st==='live'&&src.k==='live');on('tim',shoot);for(const k of['grid','level']){on(k+'Btn',shoot);$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('back',st==='done'||st==='conv');
   on('r1',st!=='done'&&st!=='conv');on('save',st==='done');on('mode',st!=='done'&&st!=='conv');on('fx',edit);for(const i of['copy','txt'])on(i,st==='done'&&made.ext==='png'&&!!made.text.trim());$('saveT').textContent=stale?'다시 변환':'저장';
   $('r2').style.visibility=st==='rec'||st==='count'?'hidden':'';$('adj').style.visibility=edit?'':'hidden';if(!shoot||open)$('coach').hidden=true;
   document.body.classList.toggle('open',open&&edit);$('sheet').classList.toggle('off',!open||!edit);on('bar',!(open&&edit));
@@ -64,7 +72,7 @@ async function live(){
     if(S.hint!==3){S.hint=3;keep();setTimeout(()=>{if(src.k==='live'&&!open)$('coach').hidden=false;setTimeout(()=>$('coach').hidden=true,6500)},200);say('위아래로 끌면 노출, 좌우로 끌면 대비, 휙 넘기면 비디오로 바뀌어요',5500)}
   }catch(e){
     noCam=true;wasLive=false;drop();src={k:'demo'};playDemo();$('hint').hidden=false;
-    $('hint').textContent=e?.name==='NotFoundError'?'카메라를 찾지 못했어요':'여기서는 실시간 카메라가 안 돼요. Safari에서 열면 돼요';
+    $('hint').textContent=e?.name==='NotFoundError'?'카메라를 찾지 못했어요':e?.name==='NotAllowedError'?'카메라 권한을 허용하고 다시 열면 바로 찍을 수 있어요':'여기서는 실시간 카메라가 안 돼요. Safari에서 열면 돼요';
   }
   busy=false;ui();
 }
@@ -96,7 +104,7 @@ function tick(t){
   requestAnimationFrame(tick);
   if(t-last<(rec?.raw?66:30)||conv||work||(made&&!stale)||src.k==='image')return; last=t;
   const[e,w,h]=size(); if(!w||!e||e.readyState<2)return;
-  render($('view'),e,w,h,src.mir,1.1e6,false);
+  render($('view'),e,w,h,src.mir,1.1e6,false);if(S.grid||S.level)guide();
   if(rec){const s=Math.floor((Date.now()-rec.t)/1000);$('rec').textContent=`${s/60|0}:${String(s%60).padStart(2,'0')}`;if(src.k==='live'&&s>=60)stop()}
 }
 
