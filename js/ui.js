@@ -16,7 +16,7 @@ vid:'########.../#......#..#/#......#.##/#......####/#......####/#......#.##/#..
 txt:'########.../#......##../#......###./#.####....#/#.........#/#.#######.#/#.........#/#.#####...#/#.........#/###########',
 copy:'########.../#......#.../#..########/#..#......#/#..#.####.#/#..#......#/#..#.####.#/####......#/...#.####.#/...#......#/...########'};
 const pix=(rows,z)=>{const w=rows[0].length;return`<svg width="${w*z}" height="${rows.length*z}" viewBox="0 0 ${w} ${rows.length}" aria-hidden="true"><path d="${rows.map((r,y)=>[...r].map((c,x)=>c==='#'?`M${x} ${y}h1v1h-1z`:'').join('')).join('')}"/></svg>`};
-document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=pix(ICON[e.dataset.i].split('/'),e.closest('.big,#cat,#star,#top')?2:2.5));
+document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=pix(ICON[e.dataset.i].split('/'),e.closest('.big,#star,#top')?2:2.5));
 const shutter=k=>{const n=26,R=[];for(let y=0;y<n;y++){let r='';for(let x=0;x<n;x++){const a=x-12.5,b=y-12.5,d=Math.hypot(a,b);
   r+=d<13&&d>10.6||(k==='stop'?Math.abs(a)<5&&Math.abs(b)<5:d<8.7&&(k==='photo'||(d>7.4||(x+y)%2)))?'#':'.'}R.push(r)}return pix(R,3)};
 
@@ -32,14 +32,13 @@ function ui(){
   on('hi',st==='home'&&!open);on('wait',st==='conv');on('out',st==='done'&&!stale);$('view').style.visibility=st==='done'&&!stale?'hidden':'';on('rec',st==='rec');
   $('view').classList.toggle('fill',S.ratio==='full'&&(src.k==='demo'||src.k==='live'));
   on('flip',st==='live'&&src.k==='live');on('tim',shoot);on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('back',st==='done'||st==='conv');
-  on('r1',st!=='done'&&st!=='conv');on('save',st==='done');on('mode',st!=='done'&&st!=='conv');on('fx',edit);for(const i of['copy','txt'])on(i,st==='done'&&made.ext==='png'&&!!made.text.trim());$('mode').firstElementChild.style.transform=`translateX(${S.mode==='video'?-38:-114}px)`;$('saveT').textContent=stale?'다시 변환':'저장';
+  on('r1',st!=='done'&&st!=='conv');on('save',st==='done');on('mode',st!=='done'&&st!=='conv');on('fx',edit);for(const i of['copy','txt'])on(i,st==='done'&&made.ext==='png'&&!!made.text.trim());$('saveT').textContent=stale?'다시 변환':'저장';
   $('r2').style.visibility=st==='rec'||st==='count'?'hidden':'';$('adj').style.visibility=edit?'':'hidden';if(!shoot||open)$('coach').hidden=true;
   document.body.classList.toggle('open',open&&edit);$('sheet').classList.toggle('off',!open||!edit);on('bar',!(open&&edit));
   $('shot').innerHTML=shutter(rec||cnt?'stop':S.mode);$('shot').setAttribute('aria-label',rec?'녹화 끝내기':cnt?'타이머 취소':S.mode==='video'?'영상 찍기':'사진 찍기');
   $('timT').textContent=S.timer?S.timer+'초':'';$('timT').hidden=!S.timer;$('tim').setAttribute('aria-label',S.timer?`타이머 ${S.timer}초`:'타이머 꺼짐');$('fit').textContent=S.ratio==='full'?'전체':S.ratio;$('fit').setAttribute('aria-label','화면 비율 '+$('fit').textContent);
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
-  on('sets',!face);on('faces',face);$('star').setAttribute('aria-checked',S.star);document.querySelectorAll('#cols .tile').forEach(b=>{const k=b.dataset.v.slice(4);b.hidden=face?k==='cherry'||k==='cobalt':k==='auto'});
-  document.querySelectorAll('#cat button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.c==='face')===face));
+  $('star').setAttribute('aria-checked',S.star);document.querySelectorAll('#cols .tile').forEach(b=>{const k=b.dataset.v.slice(4);b.hidden=face?k==='cherry'||k==='cobalt':k==='auto'});
   on('ownRow',S.kind==='tx'&&S.set==='own');
   document.querySelectorAll('.tile').forEach(b=>{const[k,v]=b.dataset.v.split(':');b.setAttribute('aria-pressed',k==='col'?(face?S.colF:S.col)===v:S.kind===(k==='pat'?'px':k==='face'?'fc':'tx')&&S[k]===v)});
   for(const k in PAR)$(k).value=S[k];

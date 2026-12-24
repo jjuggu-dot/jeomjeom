@@ -264,13 +264,13 @@ function renderGlow(cv,src,sw,sh,mir,area,snap){
   const hair=S.star?(faces.length?findHair(d,w,h,O):()=>false):null;
   const L=box(raw,w,h,1),U=new Uint8Array(N);for(let i=0;i<N;i++)U[i]=L[i]*.45+raw[i]*.55;const T=faceTone(U,w,h,O,.84,snap,P);for(let i=0;i<N;i++)U[i]=T[i]*255;const B=box(U,w,h,Math.round(w/16));
   const [dk,lt]=[col.b,col.i].sort((a,b)=>lumOf(a)-lumOf(b)),ink=rgbOf(auto?tint('#10152e',1):rgb?'#10131f':dk),ice=rgbOf(auto?tint('#e4ecff',1):lt),ro=rgbOf(col.k||lt),I=(255<<24|ink[2]<<16|ink[1]<<8|ink[0])>>>0,lv=new Uint8Array(N);
-  const W4=w>>2,H4=h>>2,D=new Float32Array(W4*H4),A=P&&away(P,w,W4,H4),far=O.reduce((m,o)=>m+o.a,0)/O.length*1.15,some=faces.length||faceFix;for(let y=0;y<H4;y++)for(let x=0;x<W4;x++)D[y*W4+x]=some?dist(O,x*4+2,y*4+2):9;
+  const W4=w>>2,H4=h>>2,A=P&&away(P,w,W4,H4),far=O.reduce((m,o)=>m+o.a,0)/O.length*1.15;
   for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
-    const c=Math.min(H4-1,y>>2)*W4+Math.min(W4-1,x>>2),e=D[c],q=P&&P[i]<.5?A[c]/far:0,face=1-smooth(.8,1.3,e);
-    const t=T[i]*(.97+.09*face)+B[i]/255*.16-.1-.05*face-.36*smooth(0,3.4,q),on=t>B8[(y&7)*8+(x&7)];
+    const c=Math.min(H4-1,y>>2)*W4+Math.min(W4-1,x>>2),q=P&&P[i]<.5?A[c]/far:0;
+    const t=T[i]*1.02+B[i]/255*.16-.12-.36*smooth(0,3.4,q),on=t>B8[(y&7)*8+(x&7)];
     if(!on){o[i]=I;continue}lv[i]=1;const p=i*4;
     if(rgb)keepHue(d,p,raw[i],Math.min(1,raw[i]/255*1.25+.06));
-    if(!rgb){const k=smooth(.3,3.6,q)*.4+(e<1?Math.max(0,.24-Math.abs(e-.62))*.9:0);d[p]=ice[0]+(ro[0]-ice[0])*k;d[p+1]=ice[1]+(ro[1]-ice[1])*k;d[p+2]=ice[2]+(ro[2]-ice[2])*k}
+    if(!rgb){const k=smooth(.3,3.6,q)*.4;d[p]=ice[0]+(ro[0]-ice[0])*k;d[p+1]=ice[1]+(ro[1]-ice[1])*k;d[p+2]=ice[2]+(ro[2]-ice[2])*k}
   }
   if(S.star){sky(raw,w,h,snap);const C=(255<<24|ice[2]<<16|ice[1]<<8|ice[0])>>>0;starsPerson(T,raw,w,h,O,hair,i=>{lv[i]=0;o[i]=I},i=>{lv[i]=1;o[i]=C},snap)}
   sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}

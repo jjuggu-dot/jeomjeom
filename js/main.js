@@ -20,11 +20,11 @@ el.addEventListener('pointercancel',()=>p=null);
 el.addEventListener('pointermove',e=>{if(!p)return;const x=e.clientX-p.x,y=e.clientY-p.y;if(!p.k){if(Math.hypot(x,y)<12)return;say('');p.k=Math.abs(y)>Math.abs(x)?(p.low&&y<0&&!rec?'open':'ev'):'con';p.x=e.clientX;p.y=e.clientY;try{el.setPointerCapture(e.pointerId)}catch{}return}
   if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(v!==S[p.k])set(p.k,v);hud(p.k,v)});
 el.addEventListener('pointerup',e=>{if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
-  const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return set('mode',fx<0?'photo':'video')}if(q.k||rec||e.timeStamp-q.t>350)return;
+  const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return set('mode',fx<0?'video':'photo')}if(q.k||rec||e.timeStamp-q.t>350)return;
   if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115){S.ev=0;set('con',115);say('노출과 대비를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false)});
 }
 for(const id of['grab','mode']){let p=null;const el=$(id);el.addEventListener('pointerdown',e=>{p=e.isPrimary?[e.clientX,e.clientY]:null});el.addEventListener('pointercancel',()=>p=null);
-  el.addEventListener('pointerup',e=>{if(!p||rec||conv||work||cnt)return;const x=e.clientX-p[0],y=e.clientY-p[1];p=null;if(id==='grab'){if(y>20)sheet(false)}else if(Math.abs(x)>14){swiped=Date.now();set('mode',x<0?'photo':'video')}})}
+  el.addEventListener('pointerup',e=>{if(!p||rec||conv||work||cnt)return;const x=e.clientX-p[0],y=e.clientY-p[1];p=null;if(id==='grab'){if(y>20)sheet(false)}else if(Math.abs(x)>14){swiped=Date.now();set('mode',x<0?'video':'photo')}})}
 $('grab').onclick=()=>sheet(false);$('fx').onclick=()=>sheet(true);
 $('on').onclick=()=>$('shot').onclick();
 $('back').onclick=()=>{if(conv)conv.off=true;else{if(work)busy=work=false;leave()}};
@@ -71,10 +71,10 @@ const head=mk(112,112);{const x=head.getContext('2d'),E=(c,a,b,r,s)=>{x.fillStyl
   E('#2a1a18',56,52,37,41);x.fillStyle='#2a1a18';x.fillRect(19,52,74,40);E('#33506e',56,122,50,32);x.fillStyle='#d29a7c';x.fillRect(46,76,20,20);E('#efc0a2',56,57,25,31);E('#dc9f84',72,62,8,20);
   x.fillStyle='#2a1a18';x.beginPath();x.moveTo(28,52);x.quadraticCurveTo(38,16,62,22);x.quadraticCurveTo(84,28,84,54);x.quadraticCurveTo(70,46,64,34);x.quadraticCurveTo(48,46,28,52);x.fill();
   E('#20100e',46,58,4,5);E('#20100e',67,58,4,5);E('#a8423e',57,76,8,3)}
-for(const[k,v]of Object.entries(FACES))tile('faces','face:'+k,v.n,{kind:'fc',face:k,col:'auto',det:k==='glow'?14:23.4},head);
 for(const[k,v]of Object.entries(SETS))tile('sets','set:'+k,v.n,{kind:'tx',set:k,col:'mono',det:k==='han'?14:10,own:S.own});
+for(const[k,v]of Object.entries(FACES))tile('sets','face:'+k,v.n,{kind:'fc',face:k,col:'auto',det:k==='glow'?14:23.4},head);   // 인물 효과는 맨 끝에
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
-for(const i of['sets','faces','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');
+for(const i of['sets','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');if(k!=='col')autoFc=false;
   pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
 function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
 $('star').onclick=()=>set('star',!S.star);
@@ -82,7 +82,6 @@ for(const[k,[,a,z]]of Object.entries(PAR)){const e=$(k);e.min=a;e.max=z;e.value=
 const BASE={det:80,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
 // 목록이 옆으로 더 있으면 끝을 흐리게
 const more=()=>document.querySelectorAll('.strip').forEach(e=>e.classList.toggle('more',e.scrollLeft+e.clientWidth<e.scrollWidth-8));document.querySelectorAll('.strip').forEach(e=>e.addEventListener('scroll',more,{passive:true}));
-$('cat').onclick=e=>{const c=e.target.closest('button')?.dataset.c;if(c){autoFc=false;set('kind',c==='face'?'fc':S.land);seek()}};
 $('mode').onclick=e=>{const b=e.target.closest('button');if(b&&Date.now()-swiped>400)set('mode',b.dataset.m)};
 $('own').value=S.own;$('own').oninput=e=>set('own',e.target.value);
 playDemo();ui();
