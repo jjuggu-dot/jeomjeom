@@ -6,10 +6,12 @@ $('shot').onclick=()=>{
   const go=()=>S.mode==='video'?startLive():photo();if(!S.timer)return go();
   cnt=S.timer;open=false;const step=()=>{$('cnt').hidden=false;$('cnt').textContent=cnt;ctm=setTimeout(()=>{if(--cnt)return step();$('cnt').hidden=true;go();ui()},1000)};step();ui();
 };
+// 누르는 동안 셔터가 노랗게. 짧게 톡 쳐도 보이도록 조금 더 남겨 둠
+{const b=$('shot');let t=0;const off=()=>{clearTimeout(t);t=setTimeout(()=>b.classList.remove('hit'),140)};b.addEventListener('pointerdown',()=>{clearTimeout(t);b.classList.add('hit')});for(const e of['pointerup','pointercancel','pointerleave'])b.addEventListener(e,off)}
 let ctm=0;const cancel=()=>{clearTimeout(ctm);cnt=0;$('cnt').hidden=true;ui()};
 $('tim').onclick=()=>{S.timer={0:3,3:10,10:0}[S.timer]??0;keep();ui();say(S.timer?`${S.timer}초 뒤에 찍어요`:'타이머를 껐어요',1500)};
 $('fit').onclick=()=>{S.ratio={full:'3:4','3:4':'1:1'}[S.ratio]||'full';keep();ui()};
-$('snd').onclick=()=>{const e=$('out').querySelector('video');if(!e)return;e.muted=!e.muted;e.play().catch(()=>{});$('snd').innerHTML=pix(ICON[e.muted?'mute':'spk'].split('/'),2)};
+$('snd').onclick=()=>{const e=$('out').querySelector('video');if(!e)return;e.muted=!e.muted;e.play().catch(()=>{});$('snd').innerHTML=pix(ICON[e.muted?'mute':'spk'].split('/'),1)};
 $('gridBtn').onclick=()=>{S.grid=!S.grid;keep();ui();say(S.grid?'구도 가이드를 켰어요':'구도 가이드를 껐어요',1200)};
 // 수평계: 중력 방향을 화면 위에서의 각도로 바꿈. 폰을 세우거나 눕혀 들어도 맞고, 바닥이나 하늘을 볼 때는 재지 않음
 const tilt=e=>{if(e.beta==null||e.gamma==null)return;const r=Math.PI/180,x=-Math.cos(e.beta*r)*Math.sin(e.gamma*r),y=Math.sin(e.beta*r),flat=Math.hypot(x,y)<.3;
