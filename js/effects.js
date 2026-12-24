@@ -247,8 +247,8 @@ function track(all,snap){const q=all.filter(f=>f.v>(snap?FQ:FQ*.4)*(mask?.55:1))
   const old=[...faces],now=q.map(f=>{const k=old.findIndex(o=>Math.hypot(o.x-f.x,(o.y-f.y)/AR)<f.s*.6);if(k<0)return f;const o=old.splice(k,1)[0];return{x:o.x+(f.x-o.x)*.4,y:o.y+(f.y-o.y)*.4,s:o.s+(f.s-o.s)*.3,m:0}});
   faces=now.concat(old.filter(o=>++o.m<6&&personAt(o.x,o.y)>.3))}   // 여러 명 중 한 명만 잠깐 놓쳐도 그 사람은 남겨 둠
 // ---------- 사람 찾기를 일꾼(person.js)에게 맡김 ----------
-// 실시간 화면은 맡겨 두고 가장 최근 결과로 그림. 사진과 영상 변환은 prep으로 그 장면의 결과를 기다린 뒤 그림. 일꾼을 못 쓰면 위의 방식으로 화면에서 바로 찾음
-let brain=null,hired=null,brainSeg=false,segDone=null,anx=null,asked=0,pend=false,askT=0,seenOf=null,seenT=0,seenAll=false,brainMs=0,hiredOk=false;
+// 실시간 화면은 맡겨 두고 가장 최근 결과로 그림. 움직이면 1초에 10번쯤, 가만히 있으면(still) 5번쯤만 찾아 발열을 줄임. 사진과 영상 변환은 prep으로 그 장면의 결과를 기다린 뒤 그림. 일꾼을 못 쓰면 위의 방식으로 화면에서 바로 찾음
+let brain=null,hired=null,brainSeg=false,segDone=null,anx=null,asked=0,pend=false,askT=0,still=0,seenOf=null,seenT=0,seenAll=false,brainMs=0,hiredOk=false;
 const waits=new Map(),segWait=new Promise(r=>segDone=r),redo=()=>{if(S.kind==='fc'&&src.k==='image'&&!work&&!busy)develop()};
 function hire(){return hired??=new Promise(done=>{
   const quit=()=>{if(brain===false)return;brain?.terminate();brain=hiredOk=false;pend=false;for(const f of waits.values())f(null);waits.clear();segDone();done(false);redo()};
@@ -258,11 +258,11 @@ function hire(){return hired??=new Promise(done=>{
     const f=waits.get(r.id);waits.delete(r.id);if(r.err)console.warn(r.err);f?.(r)}})}
 const ask=(w,h,snap)=>new Promise(f=>{const bm=anx.canvas.transferToImageBitmap(),id=++asked;waits.set(id,f);brain.postMessage({id,bm,w,h,snap},[bm])});
 const askSize=(ar,snap)=>{const w=snap?(ar>1?360:280):ar>1?288:208,h=Math.round(w/ar);if(anx.canvas.width!==w||anx.canvas.height!==h){anx.canvas.width=w;anx.canvas.height=h}return[w,h]};
-function learn(r,fresh){const m=r.m;if(m&&!fresh&&mask&&mask.w===r.w&&mask.h===r.h)for(let i=0;i<m.length;i++)m[i]=mask.m[i]+(m[i]-mask.m[i])*.65;mask=m&&{w:r.w,h:r.h,m};track(r.q,fresh);seenOf=src;seenT=performance.now();brainMs+=(r.ms-brainMs)*.2}
+function learn(r,fresh,k=.65){const m=r.m;if(m&&!fresh&&mask&&mask.w===r.w&&mask.h===r.h){let s=0;for(let i=0;i<m.length;i++){const d=m[i]-mask.m[i];s+=Math.abs(d);m[i]=mask.m[i]+d*k}still=s/m.length<.006?still+1:0}else still=m||mask?0:still+1;mask=m&&{w:r.w,h:r.h,m};track(r.q,fresh);seenOf=src;seenT=performance.now();brainMs+=(r.ms-brainMs)*.2}
 function people(s,mir,snap){
   if(faceFix)return[null,faceFix];hire();if(brain===false)return[findPerson(s,mir,snap),findFaces(s,mir,snap)];
   if(!snap&&!conv){const now=performance.now();if(seenOf!==src||now-seenT>1500){mask=null;faces=[]}
-    if(hiredOk&&!pend&&!waits.size&&now-askT>45){pend=true;askT=now;const who=src,fresh=!mask,[w,h]=askSize(AR);anx.drawImage(big,0,0,w,h);ask(w,h,false).then(r=>{pend=false;if(r&&src===who&&!conv)learn(r,fresh)})}}
+    if(hiredOk&&!pend&&!waits.size&&now-askT>(still>3?200:90)){pend=true;askT=now;const who=src,fresh=!mask,[w,h]=askSize(AR);anx.drawImage(big,0,0,w,h);ask(w,h,false).then(r=>{pend=false;if(r&&src===who&&!conv)learn(r,fresh,.8)})}}
   return[mask,someFaces()]}
 // 사진 한 장이나 변환할 프레임의 사람을 미리 찾아 둠
 async function prep(el,w,h,fresh){if(!await hire()||!hiredOk||src.k==='image'&&seenOf===src&&seenAll)return;

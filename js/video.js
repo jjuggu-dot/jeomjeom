@@ -53,7 +53,7 @@ async function finish(){
     if(err)throw err;await enc.flush();enc.close();if(chunks.length<2)throw 0;
     const o=new lib.Output({format:new lib.Mp4OutputFormat({fastStart:'in-memory'}),target:new lib.BufferTarget()}),s=new lib.EncodedVideoPacketSource('avc');o.addVideoTrack(s);await o.start();
     for(const[k,m]of chunks)await s.add(lib.EncodedPacket.fromEncodedChunk(k),m);s.close();await o.finalize();
-    if(!work)return;const f=new File([o.target.buffer],'raw.mp4',{type:'video/mp4'});held=src;cam.pause();await openVideo(f,URL.createObjectURL(f));
+    if(!work)return;const f=new File([o.target.buffer],'raw.mp4',{type:'video/mp4'});held=src;nap();await openVideo(f,URL.createObjectURL(f));
   }catch(e){console.warn(e);busy=work=false;if(held)leave();say('녹화하지 못했어요. 조금 더 길게 찍어 보세요');ui()}
 }
 // 앨범 영상: 재생하지 않고 파일에서 프레임을 하나씩 꺼내 원본 시각 그대로 변환

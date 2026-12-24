@@ -61,10 +61,15 @@ function drop(){ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;
   if(src.el?.pause)src.el.pause(); src.ac?.close(); if(src.url)URL.revokeObjectURL(src.url);held=null}
 function home(){clearMade();drop();src={k:'demo'};playDemo();say('');ui()}
 // 다른 앱에 다녀오면 아이폰이 카메라를 끊을 때가 있음
+// 결과를 보거나 변환하는 동안 카메라를 쉬게 해서 발열을 줄임. 20초가 넘으면 완전히 끄고, 돌아갈 때 다시 켬
+let napT=0,shots=0,drawn=-1;                                     // shots: 카메라가 준 장면 수, drawn: 마지막으로 그린 장면
+const lens=on=>stream?.getTracks().forEach(t=>t.enabled=on);
+function nap(){const s=stream;cam.pause();lens(false);clearTimeout(napT);napT=setTimeout(()=>{if(held&&stream===s)s?.getTracks().forEach(t=>t.stop())},20000)}
+function rouse(){clearTimeout(napT);lens(true);last=performance.now();cam.play().catch(()=>{})}
 const camLost=()=>stream?.getVideoTracks()[0]?.readyState!=='live';
 // 결과를 닫으면 찍던 카메라로 돌아감
 function leave(){
-  if(held){clearMade();if(src.el!==cam){src.el?.pause?.();if(src.url)URL.revokeObjectURL(src.url)}src=held;if(camLost()){held=null;say('');return live()}held=null;cam.play().catch(()=>{});say('');return ui()}
+  if(held){clearMade();if(src.el!==cam){src.el?.pause?.();if(src.url)URL.revokeObjectURL(src.url)}src=held;if(camLost()){held=null;say('');return live()}held=null;rouse();say('');return ui()}
   const again=wasLive;home();if(again)live();
 }
 async function live(){
@@ -72,7 +77,7 @@ async function live(){
   try{
     const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:front?'user':'environment',width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:30}}});
     try{await s.getVideoTracks()[0].applyConstraints({width:{ideal:1920},height:{ideal:1440},frameRate:{min:24,ideal:30}})}catch{}   // 어두워도 프레임을 덜 낮추도록 요청
-    drop();stream=s;cam.srcObject=s;await cam.play();wasLive=true;
+    drop();stream=s;cam.srcObject=s;await cam.play();wasLive=true;const see=()=>{if(stream!==s)return;shots++;cam.requestVideoFrameCallback?.(see)};see();
     src={k:'live',el:cam,mir:s.getVideoTracks()[0].getSettings().facingMode!=='environment'&&(front||!/iPhone|Android/.test(navigator.userAgent))};say('');
     if(S.hint!==4){S.hint=4;keep();setTimeout(()=>{if(src.k==='live'&&!open)$('coach').hidden=false;setTimeout(()=>$('coach').hidden=true,6500)},200);say('위아래로 끌면 노출, 좌우로 끌면 대비, 두 손가락을 벌리면 확대돼요',5500)}
   }catch(e){
@@ -107,7 +112,8 @@ function size(){
 let last=0,cost=0;                                               // cost: 한 장 그리는 데 걸린 시간. 느린 기기에서는 그리는 사이에 손가락 반응을 받을 틈을 둠
 function tick(t){
   requestAnimationFrame(tick);
-  if(t-last<Math.max(rec?.raw?66:30,cost*1.25)||conv||work||(made&&!stale)||src.k==='image')return; last=t;
+  if(t-last<Math.max(rec?.raw?66:30,cost*1.25)||conv||work||(made&&!stale)||src.k==='image')return;
+  if(src.k==='live'&&cam.requestVideoFrameCallback&&shots===drawn&&t-last<200)return;last=t;drawn=shots;   // 어두워서 카메라가 느려지면 같은 장면을 또 그리지 않음
   const[e,w,h]=size(); if(!w||!e||e.readyState<2)return;
   const t0=performance.now();render($('view'),e,w,h,src.mir,1.1e6,false);const took=performance.now()-t0;cost+=(took-cost)*.2;speed?.(took);if(S.grid||S.level)guide();
   if(rec){const s=Math.floor((Date.now()-rec.t)/1000);$('rec').textContent=`${s/60|0}:${String(s%60).padStart(2,'0')}`;if(src.k==='live'&&s>=60)stop()}
@@ -128,5 +134,5 @@ async function develop(){const n=++dev,[e,w,h]=size();if(S.kind==='fc')await pre
   c.toBlob(b=>{if(n!==dev||src.k!=='image')return;if(b)show(b,'png',t);else{leave();say('사진을 만들지 못했어요. 세밀도를 낮춰 보세요',5000)}},'image/png')}
 function photo(){ // 찍은 순간을 그대로 보관해서, 찍은 뒤에도 무늬와 색을 바꿀 수 있게 함
   const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);const c=mk(w,h),x=c.getContext('2d');if(src.mir)x.setTransform(-1,0,0,1,w,0);x.drawImage(e,...crop(e,w/h),0,0,w,h);
-  held=src;cam.pause();src={k:'image',el:c,w,h};develop();
+  held=src;nap();src={k:'image',el:c,w,h};develop();
 }
