@@ -59,7 +59,7 @@ async function finish(){
 // 앨범 영상: 재생하지 않고 파일에서 프레임을 하나씩 꺼내 원본 시각 그대로 변환
 async function startFile(){
   clearMade();const s0=src,v=s0.el,w=v.videoWidth,h=v.videoHeight,[c,r,cw,ch]=grid(w,h,1.1e6);busy=work=true;stale=false;v.pause();prog(0);say('');ui();
-  if(isIm()){const late=new Promise(r=>setTimeout(r,20000));if(await hire()&&!brainSeg)await Promise.race([segWait,late]);if(brain===false&&!seg)await Promise.race([getSeg(),late]);if(src!==s0||!work)return}
+  if(needSeg()){const late=new Promise(r=>setTimeout(r,20000));if(await hire()&&!brainSeg)await Promise.race([segWait,late]);if(brain===false&&!seg)await Promise.race([getSeg(),late]);if(src!==s0||!work)return}
   let job=null,cfg=null,lib=null;
   try{cfg=await encoderFor(c*cw,r*ch);if(cfg)lib=await getMux()}catch{cfg=null}
   if(cfg)try{

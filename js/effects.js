@@ -141,7 +141,7 @@ function braille(lv,w,h,m){
   return()=>{let t='';const bit=[[0,3],[1,4],[2,5],[6,7]];for(let y=0;y<h;y+=4){for(let X=0;X<w;X+=2){let c=0;for(let j=0;j<4&&y+j<h;j++)for(let k=0;k<2;k++)if(lv[(y+j)*w+X+k]>=m)c|=1<<bit[j][k];t+=String.fromCharCode(0x2800+c)}t+='\n'}return t};
 }
 function grid(sw,sh,area){
-  const ar=sw/sh;if(S.kind==='fc'&&S.face==='glow'){const q=Math.sqrt(area*ar);let w=Math.round(S.det*4*(ar>1?1.25:1)/4)*4;const z=Math.max(1,Math.round(q/w));return[w,Math.max(4,Math.round(w/ar/4)*4),z,z]}
+  const ar=sw/sh;if(S.kind==='lk'){const w=Math.max(20,Math.round(Math.sqrt(area*ar)/6)*2);return[w,Math.max(20,Math.round(w/ar/2)*2),3,3]}if(S.kind==='fc'&&S.face==='glow'){const q=Math.sqrt(area*ar);let w=Math.round(S.det*4*(ar>1?1.25:1)/4)*4;const z=Math.max(1,Math.round(q/w));return[w,Math.max(4,Math.round(w/ar/4)*4),z,z]}
   if(S.kind!=='tx'){let w=Math.round(S.det*(S.kind==='fc'?2.4:S.col==='color'?3.4:2)*(ar>1?1.25:1));w+=w%2;let h=Math.max(2,Math.round(w/ar));h+=h%2;const z=Math.max(2,Math.round(Math.sqrt(area*ar)/w));return[w,h,z,z]}
   const a=activeSet().a;let c=Math.round(S.det*(a===1?.62:1)*(ar>1?1.25:1));c+=c%2;const cw=Math.max(4,Math.round(Math.sqrt(area*ar)/c)),ch=Math.round(cw/a);let r=Math.max(2,Math.round(cw*c/ar/ch));r+=r%2;return[c,r,cw,ch];
 }
@@ -206,7 +206,7 @@ const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0',MPM='https
 let seg=null,segJob=null,segMs=20,segN=0,mask=null;
 const getSeg=()=>segJob??=(async()=>{const V=await import(MP+'/vision_bundle.mjs'),fs=await V.FilesetResolver.forVisionTasks(MP+'/wasm');
   seg=await V.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:MPM,delegate:'CPU'},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false});
-  if(S.kind==='fc'&&src.k==='image'&&!work)develop()})().catch(e=>{console.warn(e);setTimeout(()=>segJob=null,15000)});   // 사진을 먼저 보여 줬으면 윤곽을 넣어 다시 그림
+  if(needSeg()&&src.k==='image'&&!src.pile&&!work)develop()})().catch(e=>{console.warn(e);setTimeout(()=>segJob=null,15000)});   // 사진을 먼저 보여 줬으면 윤곽을 넣어 다시 그림
 const sgc=mk(2,2),sgx=sgc.getContext('2d',{willReadFrequently:true});
 function findPerson(src,mir,snap){
   if(faceFix)return null;if(!seg){getSeg();return mask=null}
@@ -249,7 +249,7 @@ function track(all,snap){const q=all.filter(f=>f.v>(snap?FQ:FQ*.4)*(mask?.55:1))
 // ---------- 사람 찾기를 일꾼(person.js)에게 맡김 ----------
 // 실시간 화면은 맡겨 두고 가장 최근 결과로 그림. 움직이면 1초에 10번쯤, 가만히 있으면(still) 5번쯤만 찾아 발열을 줄임. 사진과 영상 변환은 prep으로 그 장면의 결과를 기다린 뒤 그림. 일꾼을 못 쓰면 위의 방식으로 화면에서 바로 찾음
 let brain=null,hired=null,brainSeg=false,segDone=null,anx=null,asked=0,pend=false,askT=0,still=0,seenOf=null,seenT=0,seenAll=false,brainMs=0,hiredOk=false;
-const waits=new Map(),segWait=new Promise(r=>segDone=r),redo=()=>{if(S.kind==='fc'&&src.k==='image'&&!work&&!busy)develop()};
+const waits=new Map(),segWait=new Promise(r=>segDone=r),redo=()=>{if(needSeg()&&!src.pile&&src.k==='image'&&!work&&!busy)develop()};
 function hire(){return hired??=new Promise(done=>{
   const quit=()=>{if(brain===false)return;brain?.terminate();brain=hiredOk=false;pend=false;for(const f of waits.values())f(null);waits.clear();segDone();done(false);redo()};
   try{if(!window.OffscreenCanvas?.prototype.transferToImageBitmap)throw 0;anx=new OffscreenCanvas(2,2).getContext('2d');brain=new Worker('js/person.js')}catch{return void queueMicrotask(quit)}
@@ -299,8 +299,8 @@ function renderGlow(cv,src,sw,sh,mir,area,snap){
   return braille(lv,w,h,1);
 }
 const glc=mk(2,2);
-const isIm=()=>S.kind==='fc';
-function render(...a){AR=a[2]/a[3];return(S.kind==='px'?renderPx:S.kind==='fc'?(S.face==='glow'?renderGlow:renderFc):renderTx)(...a)}
+const isIm=()=>S.kind==='fc'||S.kind==='lk',needSeg=()=>S.kind==='fc'||S.kind==='lk'&&S.look!=='cut';   // 색이 있는 그림이 필요한 효과, 사람 윤곽까지 필요한 효과
+function render(...a){AR=a[2]/a[3];return(pileOn()?renderPile:S.kind==='lk'?renderLook:S.kind==='px'?renderPx:S.kind==='fc'?(S.face==='glow'?renderGlow:renderFc):renderTx)(...a)}
 function renderTx(cv,src,sw,sh,mir,area,snap){
   const set=activeSet(),col=colNow(),[cols,rows,cw,ch]=grid(sw,sh,area);
   const W=cw*cols,H=ch*rows, A=atlas(cw,ch,set,col);

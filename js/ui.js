@@ -7,6 +7,8 @@ const demo=()=>dvid.readyState>1&&!dvid.paused?dvid:dimg.complete&&dimg.naturalW
 // ---------- 픽셀 아이콘 ----------
 // 20×20. '#' 톤 1, 'o' 톤 2(48%), '*' 포인트, '.' 빈칸
 const ICON={
+undo:'..................../..................../..................../..................../......##............/.....###............/....####............/...############...../..##############..../...##############.../....####......####../.....###.......###../......##.......###../...............###../..............####../......###########.../......##########..../......########....../..................../....................',
+done:'..................../..................../..................../..................../................##../...............####./..............####../.............####.../............####..../..##.......####...../.####.....####....../..####...####......./...####.####......../....#######........./.....#####........../......###.........../.......#............/..................../..................../....................',
 fx:'..................../..................../..................../.......##.......##../.......##......####./.......##......####./......####......##../......###o........../.....#####o........./.##############...../.##############...../.....#####oo......../......###oo.....#.../......###o.....###../.......##.......#.../.......##.........../.......##.........../..................../..................../....................',
 star:'..................../..................../.........##........./.........##........./.........##........./........###o......../........###o......../.......####oo......./.....######oooo...../..################../..################../.....######oooo...../.......####oo......./........###o......../........###o......../.........##........./.........##........./.........##........./..................../....................',
 dice:'..................../.........##........./.......######......./.....####..####...../...######..######.../.....##########...../..#....######....o../..###....##....ooo../..#####......ooooo../..#######..ooooooo../..#..####..oooo..o../..#..####..o..o..o../..#######..o..oooo../..####..#..oooo..o../..####..#..o..o..o../...######..o..ooo.../.....####..oooo...../.......##..oo......./..................../....................',
@@ -43,7 +45,7 @@ let src={k:'demo'},stream=null,front=false,noCam=false,rec=null,txt=null,busy=fa
 const cam=Object.assign(document.createElement('video'),{muted:true,playsInline:true});cam.setAttribute('playsinline','');
 const say=(t,ms)=>{clearTimeout(tip);$('note').textContent=t;$('note').hidden=!t;if(t)tip=setTimeout(()=>say(''),ms||6000)};
 const prog=f=>{$('pt').textContent=Math.round(f*100)+'%';$('pg').firstElementChild.style.width=f*100+'%'};
-const nameNow=()=>S.kind==='fc'?FACES[S.face].n:S.kind==='tx'?SETS[S.set].n:PATS[S.pat].n;
+const nameNow=()=>src.pile||S.mode==='pile'&&src.k==='live'?'겹쳐 찍기':S.kind==='fc'?FACES[S.face].n:S.kind==='lk'?LOOKS[S.look].n:S.kind==='tx'?SETS[S.set].n:PATS[S.pat].n;
 const PAR={det:['세밀도',30,180]};
 // 녹화하고 변환하는 동안에는 화면이 저절로 꺼지지 않게 함
 let lock=null,asking=false,want=false;
@@ -57,19 +59,19 @@ function guide(){const v=$('view'),W=$('scr').clientWidth,H=$('scr').clientHeigh
 let speed=null;if(location.hash==='#speed'){const b=Object.assign(document.createElement('div'),{id:'speed'}),q=[];document.body.append(b);speed=ms=>{const t=performance.now();if(q.length&&t-q.at(-1)[0]>800)q.length=0;q.push([t,ms]);if(q.length<31)return;const[a]=q.shift(),n=q.at(-1)[0];if(q.n=(q.n|0)+1,q.n%15)return;const v=q.map(r=>r[1]).sort((x,y)=>x-y);
   b.textContent=`${nameNow()} ${(30000/(n-a)).toFixed(0)}장/초 · 그리기 ${v[15].toFixed(0)}ms(최대 ${v[29].toFixed(0)}) · 사람 ${brain?brainMs.toFixed(0)+'ms':'화면에서'} · ${cam.videoWidth}×${cam.videoHeight}`}}
 function ui(){
-  const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',edit=shoot||st==='done';
+  const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',pile=st!=='home'&&(!!src.pile||S.mode==='pile'&&src.k==='live'),edit=(shoot||st==='done')&&!pile,lk=S.kind==='lk';
   on('hi',st==='home'&&!open);on('wait',st==='conv');on('out',st==='done'&&!stale);$('view').style.visibility=st==='done'&&!stale?'hidden':'';on('rec',st==='rec');
   $('view').classList.toggle('fill',S.ratio==='full'&&(src.k==='demo'||src.k==='live'));
-  on('flip',st==='live'&&src.k==='live');on('tim',shoot);for(const k of['grid','level']){on(k+'Btn',shoot);$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image');if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
+  on('flip',st==='live'&&src.k==='live');on('tim',shoot);on('mixBtn',pile&&(shoot||st==='done')&&PILE.shots.length>0);on('undo',pile&&st==='live'&&PILE.shots.length>0);on('pdone',pile&&st==='live'&&PILE.shots.length>0);on('star',!lk);on('cols',!lk);$('fAny').multiple=S.mode==='pile';for(const k of['grid','level']){on(k+'Btn',shoot);$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image'&&!src.pile);if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
   on('r1',st!=='done'&&st!=='conv');on('save',st==='done');on('mode',st!=='done'&&st!=='conv');on('fx',edit);for(const i of['copy','txt'])on(i,st==='done'&&made.ext==='png'&&!!made.text.trim());$('saveT').textContent=stale?'다시 변환':'저장';
   $('r2').style.visibility=st==='rec'||st==='count'?'hidden':'';$('adj').style.visibility=edit?'':'hidden';if(!shoot||open)$('coach').hidden=true;
   document.body.classList.toggle('open',open&&edit);$('sheet').classList.toggle('off',!open||!edit);on('bar',!(open&&edit));
-  $('shot').innerHTML=shutter(rec||cnt?'stop':S.mode);$('shot').setAttribute('aria-label',rec?'녹화 끝내기':cnt?'타이머 취소':S.mode==='video'?'영상 찍기':'사진 찍기');
+  $('shot').innerHTML=shutter(rec||cnt?'stop':S.mode);$('shot').setAttribute('aria-label',rec?'녹화 끝내기':cnt?'타이머 취소':S.mode==='video'?'영상 찍기':pile?'한 장 쌓기':'사진 찍기');
   $('timT').textContent=S.timer?S.timer+'초':'';$('timT').hidden=!S.timer;$('tim').setAttribute('aria-label',S.timer?`타이머 ${S.timer}초`:'타이머 꺼짐');$('fitT').textContent=S.ratio==='full'?'':S.ratio;$('fitT').hidden=S.ratio==='full';$('fit').setAttribute('aria-label','화면 비율 '+(S.ratio==='full'?'전체':S.ratio));
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   $('star').setAttribute('aria-checked',S.star);document.querySelectorAll('#cols .tile').forEach(b=>{const k=b.dataset.v.slice(4);b.hidden=face?k==='cherry'||k==='cobalt':k==='auto'});
   on('ownRow',S.kind==='tx'&&S.set==='own');
-  document.querySelectorAll('.tile').forEach(b=>{const[k,v]=b.dataset.v.split(':');b.setAttribute('aria-pressed',k==='col'?(face?S.colF:S.col)===v:S.kind===(k==='pat'?'px':k==='face'?'fc':'tx')&&S[k]===v)});
+  document.querySelectorAll('.tile').forEach(b=>{const[k,v]=b.dataset.v.split(':');b.setAttribute('aria-pressed',k==='col'?(face?S.colF:S.col)===v:S.kind===(k==='pat'?'px':k==='face'?'fc':k==='look'?'lk':'tx')&&S[k]===v)});
   for(const[k,[,a,z]]of Object.entries(PAR)){$(k).value=S[k];$(k).style.setProperty('--p',(S[k]-a)/(z-a)*100+'%')}
   $('reset').disabled=S.det===80&&S.ev===0&&S.con===115&&ZOOM===1;requestAnimationFrame(()=>more());
   $('onT').textContent=noCam?(S.mode==='video'?'영상 찍기':'사진 찍기'):'카메라 켜기';
@@ -87,6 +89,7 @@ function rouse(){clearTimeout(napT);lens(true);last=performance.now();cam.play()
 const camLost=()=>stream?.getVideoTracks()[0]?.readyState!=='live';
 // 결과를 닫으면 찍던 카메라로 돌아감
 function leave(){
+  if(src.pile&&PILE.saved){PILE.shots=[];PILE.seed=newSeed();PILE.saved=false}   // 저장한 더미는 비우고 새로 시작
   if(held){clearMade();if(src.el!==cam){src.el?.pause?.();if(src.url)URL.revokeObjectURL(src.url)}src=held;if(camLost()){held=null;say('');return live()}held=null;rouse();say('');return ui()}
   const again=wasLive;home();if(again)live();
 }
@@ -148,7 +151,7 @@ function show(blob,ext,text,info){
   ui();if(v)el.play().catch(()=>{});
 }
 let dev=0;
-async function develop(){const n=++dev,[e,w,h]=size();if(S.kind==='fc')await prep(e,w,h,true);if(n!==dev||src.k!=='image')return;const c=mk(2,2),t=render(c,e,w,h,false,3.4e6,true)();buf=null;
+async function develop(){const n=++dev,[e,w,h]=size();if(isIm()&&!src.pile)await prep(e,w,h,true);if(n!==dev||src.k!=='image')return;const c=mk(2,2),t=render(c,e,w,h,false,3.4e6,true)();buf=null;
   c.toBlob(b=>{if(n!==dev||src.k!=='image')return;if(b)show(b,'png',t);else{leave();say('사진을 만들지 못했어요. 세밀도를 낮춰 보세요',5000)}},'image/png')}
 function photo(){ // 찍은 순간을 그대로 보관해서, 찍은 뒤에도 무늬와 색을 바꿀 수 있게 함
   const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);const c=mk(w,h),x=c.getContext('2d');if(src.mir)x.setTransform(-1,0,0,1,w,0);x.drawImage(e,...crop(e,w/h),0,0,w,h);
