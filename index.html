@@ -3,7 +3,7 @@
 <title>점점</title>
 <meta name="claude:search" content="Full-screen pixel art camera web app. Point a phone or laptop camera, or pick a photo or video that converts at once into 1-bit dithered pixel art or ASCII characters, with effects for scenery and for people in one row. Effects slide up over the live picture; drag the picture up or down for exposure and sideways for contrast; has detail, stars and a self-timer, and keeps PNG or MP4. Black interface with white pixel icons. Also: 아스키아트 카메라, 도트 카메라, 점점.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#161c2b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css">
 </head><body>
 <main id="scr"><canvas id="view" role="img" aria-label="변환된 화면"></canvas><div id="out" hidden></div><canvas id="orig" aria-hidden="true" hidden></canvas><div id="flash" aria-hidden="true"></div><div id="grid" aria-hidden="true"></div><div id="level" aria-hidden="true"><i></i><b></b></div></main>
-<div id="top"><button id="fit" class="pop"></button><button id="gridBtn" class="pop" aria-label="구도 가이드" data-i="grid"></button><button id="levelBtn" class="pop" aria-label="수평계" data-i="level"></button><button id="tim" class="pop"><span data-i="clock"></span><span id="timT" hidden></span></button><u></u><div id="rec" hidden>0:00</div><u></u><button id="cmp" class="pop" aria-label="누르고 있으면 원본 보기" data-i="eye" hidden></button><button id="snd" class="pop" aria-label="소리 켜고 끄기" hidden></button><button id="copy" class="pop" aria-label="글자 복사" data-i="copy" hidden></button><button id="txt" class="pop" aria-label="txt로 저장" data-i="txt" hidden></button></div>
+<div id="top"><button id="fit" class="pop"><span data-i="fit"></span><span id="fitT" hidden></span></button><button id="gridBtn" class="pop" aria-label="구도 가이드" data-i="grid"></button><button id="levelBtn" class="pop" aria-label="수평계" data-i="level"></button><button id="tim" class="pop"><span data-i="clock"></span><span id="timT" hidden></span></button><u></u><div id="rec" hidden>0:00</div><u></u><button id="cmp" class="pop" aria-label="누르고 있으면 원본 보기" data-i="eye" hidden></button><button id="snd" class="pop" aria-label="소리 켜고 끄기" hidden></button><button id="copy" class="pop" aria-label="글자 복사" data-i="copy" hidden></button><button id="txt" class="pop" aria-label="txt로 저장" data-i="txt" hidden></button></div>
 <p id="note" class="pop" role="status" hidden></p><div id="hud" aria-hidden="true" hidden><span id="hudT"></span><b><i></i></b></div><div id="cnt" aria-live="assertive" hidden></div>
 <div id="hi"><p id="hint" class="pop" hidden></p><button class="big" id="on"><span data-i="cam"></span><span id="onT">카메라 켜기</span></button></div>
 <div id="wait" class="pop" role="status" hidden><div>변환하는 중</div><div id="pt">0%</div><div id="pg"><i></i></div></div>
