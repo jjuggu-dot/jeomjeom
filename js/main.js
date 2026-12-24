@@ -1,0 +1,89 @@
+// 버튼, 손동작, 저장, 효과 창
+$('shot').onclick=()=>{
+  if(cnt)return cancel();if(busy)return; if(rec)return stop();
+  if(src.k==='demo')return noCam?$(S.mode==='video'?'fVid':'fPho').click():live();
+  if(src.k==='video')return startFile();
+  const go=()=>S.mode==='video'?startLive():photo();if(!S.timer)return go();
+  cnt=S.timer;open=false;const step=()=>{$('cnt').hidden=false;$('cnt').textContent=cnt;ctm=setTimeout(()=>{if(--cnt)return step();$('cnt').hidden=true;go();ui()},1000)};step();ui();
+};
+let ctm=0;const cancel=()=>{clearTimeout(ctm);cnt=0;$('cnt').hidden=true;ui()};
+$('tim').onclick=()=>{S.timer={0:3,3:10,10:0}[S.timer]??0;keep();ui();say(S.timer?`${S.timer}초 뒤에 찍어요`:'타이머를 껐어요',1500)};
+$('fit').onclick=()=>{S.ratio={full:'3:4','3:4':'1:1'}[S.ratio]||'full';keep();ui()};
+$('snd').onclick=()=>{const e=$('out').querySelector('video');if(!e)return;e.muted=!e.muted;e.play().catch(()=>{});$('snd').innerHTML=pix(ICON[e.muted?'mute':'spk'].split('/'),2)};
+let swiped=0;
+const sheet=o=>{if(open!==o){open=o;ui();if(o)seek()}},seek=()=>document.querySelectorAll('.strip:not([hidden]) .tile[aria-pressed=true]').forEach(b=>b.parentNode.scrollLeft=b.offsetLeft-b.parentNode.offsetLeft-140);
+// 화면을 누른 채 위아래로 끌면 노출, 좌우로 천천히 끌면 대비, 빠르게 휙 넘기면 비디오와 사진 전환. 두 번 톡톡 치면 원래대로. 맨 아래에서 위로 밀면 효과 창
+{const el=$('scr'),hud=(k,v)=>{const a=k==='ev'?-100:50,z=k==='ev'?100:220,f=(v-a)/(z-a)*100;$('hud').hidden=false;$('hud').className=k==='ev'?'v':'h';$('hudT').textContent=k==='ev'?`노출 ${v>0?'+':''}${v}`:`대비 ${v-115>0?'+':''}${v-115}`;const i=$('hud').querySelector('i');i.style.cssText=k==='ev'?`top:${100-f}%`:`left:${f}%`;clearTimeout(hud.t);hud.t=setTimeout(()=>$('hud').hidden=true,900)};
+let p=null,tap=0;
+el.addEventListener('pointerdown',e=>{p=e.isPrimary&&!conv&&!work&&!cnt&&!(rec&&!rec.raw)?{x:e.clientX,y:e.clientY,x0:e.clientX,t:e.timeStamp,low:!open&&e.clientY>innerHeight*.7,ev:S.ev,con:S.con,k:null}:null});
+el.addEventListener('pointercancel',()=>p=null);
+el.addEventListener('pointermove',e=>{if(!p)return;const x=e.clientX-p.x,y=e.clientY-p.y;if(!p.k){if(Math.hypot(x,y)<12)return;say('');p.k=Math.abs(y)>Math.abs(x)?(p.low&&y<0&&!rec?'open':'ev'):'con';p.x=e.clientX;p.y=e.clientY;try{el.setPointerCapture(e.pointerId)}catch{}return}
+  if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(v!==S[p.k])set(p.k,v);hud(p.k,v)});
+el.addEventListener('pointerup',e=>{if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
+  const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return set('mode',fx<0?'photo':'video')}if(q.k||rec||e.timeStamp-q.t>350)return;
+  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115){S.ev=0;set('con',115);say('노출과 대비를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false)});
+}
+for(const id of['grab','mode']){let p=null;const el=$(id);el.addEventListener('pointerdown',e=>{p=e.isPrimary?[e.clientX,e.clientY]:null});el.addEventListener('pointercancel',()=>p=null);
+  el.addEventListener('pointerup',e=>{if(!p||rec||conv||work||cnt)return;const x=e.clientX-p[0],y=e.clientY-p[1];p=null;if(id==='grab'){if(y>20)sheet(false)}else if(Math.abs(x)>14){swiped=Date.now();set('mode',x<0?'photo':'video')}})}
+$('grab').onclick=()=>sheet(false);$('fx').onclick=()=>sheet(true);
+$('on').onclick=()=>$('shot').onclick();
+$('back').onclick=()=>{if(conv)conv.off=true;else{if(work)busy=work=false;leave()}};
+let autoFc=false;
+$('flip').onclick=async()=>{front=!front;stream?.getTracks().forEach(t=>t.stop());await live();if(src.k!=='live')return;
+  if(front&&S.kind!=='fc'){autoFc=true;set('kind','fc');say('셀카라서 인물 효과로 바꿨어요',2500)}else if(!front&&autoFc&&S.kind==='fc'){autoFc=false;set('kind',S.land)}};
+$('pick').onclick=()=>$('fAny').click();
+for(const i of['fAny','fPho','fVid'])$(i).onchange=e=>{load(e.target.files[0]);e.target.value=''};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(src.k==='live'&&!made)cam.play().catch(()=>{})});
+
+// ---------- 저장 ----------
+let dl=null;
+if(window.claude?.use)claude.use('downloads').then(d=>dl=d);
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),safari=ios&&(/Safari\//.test(navigator.userAgent)||navigator.standalone===true); // 홈 화면에서 열면 이름에 Safari가 없음
+async function save(name,data,toPhotos){
+  if(toPhotos){
+    const f=new File([data],name,{type:data.type});                // 공유 시트가 허용되는 곳에서는 '이미지 저장', '비디오 저장'으로 갤러리에 바로
+    try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e?.name==='AbortError')return}
+    if(safari&&made.ext==='png')return say("사진을 꾹 누르고 '사진 앱에 저장'을 고르세요",9000);
+  }
+  if(!dl&&!window.claude?.use){const e=document.createElement('a');e.href=URL.createObjectURL(new Blob([data]));e.download=name;e.click();setTimeout(()=>URL.revokeObjectURL(e.href),9000);return say('저장했어요',3000)}
+  if(!dl)return say('Safari에서 열면 저장할 수 있어요');
+  try{await dl.save({filename:name,data});say(toPhotos&&safari?"받은 파일을 열고 공유 버튼에서 '비디오 저장'을 누르면 갤러리에 들어가요":'저장했어요',toPhotos&&safari?12000:4000)}
+  catch(e){say(e?.code==='declined'?'저장을 취소했어요':e?.code==='rate_limited'?'잠시 뒤에 다시 눌러 주세요':'저장하지 못했어요. Safari에서 열어 보세요')}
+}
+$('save').onclick=()=>stale?startFile():save(made.name+'.'+made.ext,made.blob,true);
+$('txt').onclick=()=>save(made.name+'.txt',made.text);
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(made.text);say('글자를 복사했어요',4000)}catch{say('복사하지 못했어요. txt로 저장해 주세요',5000)}};
+
+// ---------- 꾸미기 ----------
+let wait=0;
+function set(k,v){S[k]=v;keep();
+  if(src.k==='image'){clearTimeout(wait);wait=setTimeout(develop,80)}
+  else if(src.k==='video'&&made&&!stale){stale=true;$('out').querySelector('video')?.pause();src.el.loop=src.el.muted=true;src.el.play().catch(()=>{});say('바뀐 모습 미리보기예요')}
+  ui()}
+// 타일 그림은 실제 변환 엔진으로 그림
+const ball=mk(112,112);{const x=ball.getContext('2d');let g=x.createLinearGradient(0,0,0,112);g.addColorStop(0,'#111');g.addColorStop(1,'#777');x.fillStyle=g;x.fillRect(0,0,112,112);g=x.createRadialGradient(42,36,4,56,56,46);g.addColorStop(0,'#fff');g.addColorStop(.45,'#e8b070');g.addColorStop(1,'#401828');x.fillStyle=g;x.beginPath();x.arc(56,56,42,0,7);x.fill()}
+function tile(box,v,name,o,pic=ball){
+  const b=document.createElement('button'),c=mk(2,2),l=document.createElement('span'),keepS=S,a=lo,z=hi;b.className='tile';b.dataset.v=v;l.textContent=name;b.append(c,l);$(box).append(b);
+  S={...S,con:115,star:false,ev:0,hue:0,...o};if(o.col)S.colF=o.col;faceFix=[{x:.5,y:.5,s:.52}];render(c,pic,112,112,false,112*112,true);faceFix=null;faces=[];S=keepS;lo=a;hi=z;return c}
+for(const[k,v]of Object.entries(PATS))tile('sets','pat:'+k,v.n,{kind:'px',pat:k,col:'mono',det:14});
+// 인물 타일용 얼굴 그림
+const head=mk(112,112);{const x=head.getContext('2d'),E=(c,a,b,r,s)=>{x.fillStyle=c;x.beginPath();x.ellipse(a,b,r,s,0,0,7);x.fill()};x.fillStyle='#b9c4d6';x.fillRect(0,0,112,112);
+  E('#2a1a18',56,52,37,41);x.fillStyle='#2a1a18';x.fillRect(19,52,74,40);E('#33506e',56,122,50,32);x.fillStyle='#d29a7c';x.fillRect(46,76,20,20);E('#efc0a2',56,57,25,31);E('#dc9f84',72,62,8,20);
+  x.fillStyle='#2a1a18';x.beginPath();x.moveTo(28,52);x.quadraticCurveTo(38,16,62,22);x.quadraticCurveTo(84,28,84,54);x.quadraticCurveTo(70,46,64,34);x.quadraticCurveTo(48,46,28,52);x.fill();
+  E('#20100e',46,58,4,5);E('#20100e',67,58,4,5);E('#a8423e',57,76,8,3)}
+for(const[k,v]of Object.entries(FACES))tile('faces','face:'+k,v.n,{kind:'fc',face:k,col:'auto',det:k==='glow'?14:23.4},head);
+for(const[k,v]of Object.entries(SETS))tile('sets','set:'+k,v.n,{kind:'tx',set:k,col:'mono',det:k==='han'?14:10,own:S.own});
+for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
+for(const i of['sets','faces','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');
+  pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
+function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
+$('star').onclick=()=>set('star',!S.star);
+for(const[k,[,a,z]]of Object.entries(PAR)){const e=$(k);e.min=a;e.max=z;e.value=S[k];e.oninput=()=>{let v=+e.value;if(k==='ev'&&Math.abs(v)<6)v=0;set(k,v)}}
+const BASE={det:80,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
+// 목록이 옆으로 더 있으면 끝을 흐리게
+const more=()=>document.querySelectorAll('.strip').forEach(e=>e.classList.toggle('more',e.scrollLeft+e.clientWidth<e.scrollWidth-8));document.querySelectorAll('.strip').forEach(e=>e.addEventListener('scroll',more,{passive:true}));
+$('cat').onclick=e=>{const c=e.target.closest('button')?.dataset.c;if(c){autoFc=false;set('kind',c==='face'?'fc':S.land);seek()}};
+$('mode').onclick=e=>{const b=e.target.closest('button');if(b&&Date.now()-swiped>400)set('mode',b.dataset.m)};
+$('own').value=S.own;$('own').oninput=e=>set('own',e.target.value);
+playDemo();ui();
+requestAnimationFrame(tick);

@@ -1,0 +1,279 @@
+// 설정값과 모든 효과. 원본 프레임을 받아 캔버스에 결과를 그림
+const $=i=>document.getElementById(i), mk=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+// a = 글자 칸의 가로/세로 비율
+const SETS={basic:{n:'기본',c:' .:-=+*#%@',a:.6},fine:{n:'촘촘',c:" .'`^,:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",a:.6},han:{n:'한글',c:'　ㆍㅡㄱㄴㅅㅇㄷㅁㄹㅂㅎ를뷁쀍',a:1},num:{n:'숫자',c:' 1732546098',a:.6},code:{n:'코드',c:' .;/(){}<>=+*&$#',a:.6},own:{n:'직접 쓰기',c:'',a:.6}};
+// 픽셀 모드의 무늬
+const PATS={check:{n:'픽셀'},bayer:{n:'레트로'}};
+// 색 묶음: 레트로 / 무드 / 원본. k는 포인트 색
+const COLS={auto:{n:'달빛',b:'#10152e',i:'#e4ecff',k:'#ffb3cf'},mono:{n:'흑백',b:'#0d0d0d',i:'#f6f6f6'},night:{n:'밤하늘',b:'#222a3d',i:'#eef2e1'},mint:{n:'민트',b:'#07181f',i:'#dff7d0'},
+  cherry:{n:'체리',b:'#4a0a1c',i:'#fff1ea',k:'#c8b8e8'},cobalt:{n:'코발트',b:'#1a35c9',i:'#f2f4ff',k:'#9fc3ff'},rain:{n:'비',b:'#2b2833',i:'#dde7f0',p:['#2b2833','#467a98','#dde7f0'],k:'#8fb4cc'},color:{n:'컬러',b:'#000000',i:'#ffffff'}};
+const FACES={glow:{n:'밤빛'},soft:{n:'뽀얀'}};
+let S={kind:'px',land:'px',face:'glow',colF:'auto',ev:0,hue:0,timer:0,ratio:'full',pat:'check',star:true,set:'basic',col:'night',det:80,con:115,own:'사랑해',mode:'photo'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('ascii-cam')||'{}'))}catch{}
+S.hue=0;if(!PATS[S.pat])S.pat='check';if(!FACES[S.face])S.face='glow';if(!COLS[S.colF]||S.colF==='cherry'||S.colF==='cobalt')S.colF='auto';if(!COLS[S.col]||S.col==='auto')S.col='night';
+if(!SETS[S.set])S.set='basic'; if(!COLS[S.col])S.col='night';
+const keep=()=>{try{localStorage.setItem('ascii-cam',JSON.stringify(S))}catch{}};
+
+// 노출과 색조
+const ev=()=>Math.pow(2,S.ev/55);
+let colKey='',colVal=null;
+function shift(h,H,abs){const[R,G,B]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),M=Math.max(R,G,B),m=Math.min(R,G,B),l=(M+m)/2,d=M-m;let s=d?d/(1-Math.abs(2*l-1)):0,u=d?(M===R?((G-B)/d+6)%6:M===G?(B-R)/d+2:(R-G)/d+4)*60:0;
+  u=abs?H:(u+H)%360;if(abs)s=Math.max(s,.62);const L=abs?Math.min(.9,Math.max(.09,l)):l,a=s*Math.min(L,1-L),f=n=>{const k=(n+u/30)%12;return Math.round(255*(L-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return'#'+f(0)+f(8)+f(4)}
+function colNow(){const id=S.kind==='fc'?S.colF:S.col,k=id+S.hue;if(k!==colKey){const c=COLS[id];colKey=k;colVal={...c,id,...(S.hue&&id!=='color'?{b:shift(c.b,S.hue,!c.p),i:shift(c.i,S.hue,!c.p),p:c.p?.map(v=>shift(v,S.hue))}:{})}}return colVal}
+// 화면 비율에 맞춰 가운데를 잘라 씀
+let AR=0;
+function crop(s,ar){const w=s.videoWidth||s.naturalWidth||s.width,h=s.videoHeight||s.naturalHeight||s.height;if(!ar||Math.abs(w/h/ar-1)<.02)return[0,0,w,h];return w/h>ar?[(w-h*ar)/2,0,h*ar,h]:[0,(h-w/ar)/2,w,w/ar]}
+// ---------- 변환 엔진 ----------
+const FONT='Menlo,"SF Mono",Consolas,"DejaVu Sans Mono","Apple SD Gothic Neo","Noto Sans CJK KR",monospace';
+const atlases=new Map();
+const wide=s=>/[^\u0000-\u024f\u2500-\u259f]/.test(s);
+function atlas(cw,ch,set,col){
+  const key=[cw,ch,set.c,col.b,col.i].join('|'); if(atlases.has(key))return atlases.get(key);
+  const cs=[...new Set(set.c)], c=mk(cw,ch*cs.length), x=c.getContext('2d',{willReadFrequently:true});
+  const paint=(b,i)=>{x.fillStyle=b;x.fillRect(0,0,cw,c.height);x.fillStyle=i;x.textAlign='center';x.textBaseline='middle';
+    x.font=(set.a===1?'700 '+cw*.98:'600 '+cw/.6)+'px '+FONT;
+    cs.forEach((g,k)=>{x.save();x.beginPath();x.rect(0,k*ch,cw,ch);x.clip();
+      const t='░▒▓█'.indexOf(g); if(t>=0){x.globalAlpha=(t+1)/4;x.fillRect(0,k*ch,cw,ch)}else x.fillText(g,cw/2,k*ch+ch*.52);x.restore()});
+    return x.getImageData(0,0,cw,c.height).data};
+  const m=paint('#000','#fff'), n=cw*ch*4;                       // 글자마다 잉크 양을 재서 밝기 순서로 정렬
+  const cov=cs.map((g,k)=>{let s=0;for(let p=k*n;p<(k+1)*n;p+=4)s+=m[p];return s});
+  const top=Math.max(...cov)||1, low=Math.min(...cov), px=new Uint32Array(paint(col.b,col.i).slice().buffer), lut=new Uint8Array(256);
+  for(let v=0;v<256;v++){let best=0,d=9;cs.forEach((g,k)=>{const e=Math.abs((cov[k]-low)/(top-low||1)-v/255);if(e<d){d=e;best=k}});lut[v]=best}
+  const r={cs,px,lut}; if(atlases.size>12)atlases.clear(); atlases.set(key,r); return r;
+}
+const big=mk(2,2),sm=mk(2,2),bx=big.getContext('2d'),sx=sm.getContext('2d',{willReadFrequently:true});
+let lo=0,hi=255,buf=null;
+function activeSet(){const s=SETS[S.set]; if(S.set!=='own')return s;
+  const t=[...S.own].filter(g=>g.trim()).join('')||'@', w=wide(t); return {c:(w?'　':' ')+t,a:w?1:.6}}
+const integ=(L,w,h)=>{const I=new Uint32Array((w+1)*(h+1));for(let y=0,i=0;y<h;y++){let s=0;for(let x=0;x<w;x++,i++){s+=L[i];I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s}}return I};
+// 주변보다 밝은지 어두운지를 강조해서, 밋밋하거나 역광인 사진도 형태가 살아나게 함
+function local(L,w,h,k){
+  const I=integ(L,w,h),R=Math.max(3,w>>3),W=w+1,o=new Uint8ClampedArray(L.length);
+  for(let y=0,i=0;y<h;y++){const a=Math.max(0,y-R),b=Math.min(h,y+R+1);for(let x=0;x<w;x++,i++){const c=Math.max(0,x-R),d=Math.min(w,x+R+1),m=(I[b*W+d]-I[a*W+d]-I[b*W+c]+I[a*W+c])/((b-a)*(d-c));o[i]=L[i]+(L[i]-m)*k+(128-m)*k*.35}}
+  return o;
+}
+// 자잘한 질감은 뭉개고 윤곽은 남김 (구와하라 필터)
+function flat(L,w,h){
+  const P=w+4,H=h+4,A=new Uint8Array(P*H),o=new Uint8Array(L.length),n=P*H,m=new Uint16Array(n),e=new Uint32Array(n);
+  for(let y=0,i=0;y<H;y++){const r=Math.min(h-1,Math.max(0,y-2))*w;for(let x=0;x<P;x++)A[i++]=L[r+Math.min(w-1,Math.max(0,x-2))]}
+  const c1=new Uint16Array(P),c2=new Uint32Array(P);             // 3x3 칸의 합과 흩어진 정도를 한 번만 계산해 네 방향에서 나눠 씀
+  for(let y=0;y<H-2;y++){const r=y*P;
+    for(let x=0;x<P;x++){const a=A[r+x],b=A[r+P+x],c=A[r+2*P+x];c1[x]=a+b+c;c2[x]=a*a+b*b+c*c}
+    for(let x=0;x<P-2;x++){const t=c1[x]+c1[x+1]+c1[x+2];m[r+x]=t;e[r+x]=9*(c2[x]+c2[x+1]+c2[x+2])-t*t}}
+  for(let y=0,i=0;y<h;y++)for(let x=0,k=y*P;x<w;x++,i++,k++){
+    let q=k;if(e[k+2]<e[q])q=k+2;if(e[k+2*P]<e[q])q=k+2*P;if(e[k+2*P+2]<e[q])q=k+2*P+2;o[i]=m[q]/9}
+  return o;
+}
+function levels(L,snap){
+  const N=L.length,hist=new Uint32Array(256);for(let i=0;i<N;i++)hist[L[i]]++;
+  let a=0,b=255,s=0; while(a<255&&(s+=hist[a])<N*.015)a++; s=0; while(b>0&&(s+=hist[b])<N*.015)b--;
+  if(b-a<50){const m=(a+b)/2;a=m-25;b=m+25}
+  const k=snap?1:.15; lo+=(a-lo)*k; hi+=(b-hi)*k;                // 자동 노출, 영상에서는 천천히 따라감
+}
+const lumOf=c=>parseInt(c.slice(1,3),16)*.3+parseInt(c.slice(3,5),16)*.59+parseInt(c.slice(5,7),16)*.11, u32=c=>(0xff000000|parseInt(c.slice(5,7),16)<<16|parseInt(c.slice(3,5),16)<<8|parseInt(c.slice(1,3),16))>>>0;
+const B4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5],DOT=[12,5,6,13,4,0,1,7,11,3,2,8,15,10,9,14],LINE=[.12,.62,.37,.87];
+function sample(src,cols,rows,mir){
+  if(src.w){                                                     // 녹화 때 미리 담아둔 프레임
+    if(sm.width!==cols||sm.height!==rows){sm.width=cols;sm.height=rows}
+    const im=new ImageData(cols,rows),q=src.q,N=cols*rows;if(!src.rgb)return{im,L:q};
+    const L=new Uint8Array(N),d=im.data;for(let i=0,p=0,k=0;i<N;i++,p+=4,k+=3){d[p]=q[k];d[p+1]=q[k+1];d[p+2]=q[k+2];d[p+3]=255;L[i]=(q[k]*77+q[k+1]*150+q[k+2]*29)>>8}
+    return{im,L};
+  }
+  if(big.width!==cols*3||big.height!==rows*3){big.width=cols*3;big.height=rows*3}
+  if(sm.width!==cols||sm.height!==rows){sm.width=cols;sm.height=rows}
+  bx.setTransform(mir?-1:1,0,0,1,mir?big.width:0,0);bx.fillStyle='#fff';bx.fillRect(0,0,big.width,big.height);
+  if(src.draw)src.draw(bx,0,0,big.width,big.height);else bx.drawImage(src,...crop(src,AR),0,0,big.width,big.height);sx.drawImage(big,0,0,cols,rows);
+  const im=sx.getImageData(0,0,cols,rows),d=im.data,L=new Uint8Array(cols*rows);
+  for(let i=0,p=0;i<L.length;i++,p+=4)L[i]=(d[p]*77+d[p+1]*150+d[p+2]*29)>>8;
+  if(S.hue&&colNow().id==='color'){const u=rgbOf(shift('#808080',S.hue,1)).map(v=>.62+v/255*.76);for(let p=0;p<d.length;p+=4){d[p]*=u[0];d[p+1]*=u[1];d[p+2]*=u[2]}}
+  return{im,L};
+}
+// 칸 수 계산: [가로 칸, 세로 칸, 칸 너비, 칸 높이]
+// 별은 무늬가 완전히 비어 있는 넓은 곳에만 뜸 (busy가 0인 칸). 별도 그 효과의 재료(픽셀, 글자)로 그림
+function stars(busy,w,h,put,ok,st=11){
+  const I=integ(busy,w,h),W=w+1,ox=Math.round(SKY.x*w),oy=Math.round(SKY.y*w);
+  for(let gy=Math.floor(-oy/st)-1;gy<(h-oy)/st;gy++)for(let gx=Math.floor(-ox/st)-1;gx<(w-ox)/st;gx++){const q=Math.imul(gx*73856093^gy*19349663,2654435761)>>>0;if(q%5>2)continue;
+    const x=gx*st+(q>>>4)%st+ox,y=gy*st+(q>>>9)%st+oy,t=(q>>>14)%9,R=t<1?6:t<3?4:3;if(x<R||y<R||x+R>=w||y+R>=h||y>h*.75)continue;
+    if(I[(y+R+1)*W+x+R+1]-I[(y-R)*W+x+R+1]-I[(y+R+1)*W+x-R]+I[(y-R)*W+x-R]||ok&&!ok(x,y))continue;
+    put(x,y,t<1?2:t<3?1:0)}
+}
+// 머리카락 찾기: 그 사람의 피부색과 배경색을 각각 재서, 얼굴 위쪽에 붙어 있으면서 둘 다 아닌 곳을 머리카락으로 봄
+function findHair(d,w,h,O){
+  const s=Math.max(1,Math.round(w/96)),W=Math.floor(w/s),H=Math.floor(h/s),m=new Uint8Array(W*H),at=i=>((Math.floor(i/W)*s+(s>>1))*w+(i%W)*s+(s>>1))*4,df=(p,c)=>Math.abs(d[p]-c[0])+Math.abs(d[p+1]-c[1])+Math.abs(d[p+2]-c[2]);
+  const avg=a=>{const c=[0,0,0];for(const p of a){c[0]+=d[p];c[1]+=d[p+1];c[2]+=d[p+2]}return c.map(v=>v/a.length)};
+  for(const o of O){const one=[o],near=[],far=[],face=[];
+    for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const X=x*s,Y=y*s;if(Y>o.y+o.b*.6)continue;const e=dist(one,X,Y);if(e<.55)face.push(at(i));else if(e>1&&e<1.45&&Y<o.y+o.b*.1)near.push(i);else if(e>2&&e<3.3&&dist(O,X,Y)>1.8)far.push(at(i))}
+    if(face.length<4||far.length<12)continue;
+    const sk=avg(face),bg=avg(far);let dev=0;for(const p of far)dev+=df(p,bg);dev/=far.length;const cut=Math.max(85,dev*2.4),lim=(sk[0]+sk[1]+sk[2])*1.03,hairy=p=>d[p]+d[p+1]+d[p+2]<lim&&df(p,bg)>cut&&df(p,sk)>115,q=near.filter(i=>hairy(at(i)));if(q.length<near.length*.12)continue;
+    const tone=avg(q.map(at));for(const i of q)m[i]=1;
+    for(let n=0;n<q.length;n++){const i=q[n],x=i%W;for(const j of[x?i-1:-1,x<W-1?i+1:-1,i-W,i+W]){if(j<0||j>=m.length||m[j])continue;const X=(j%W)*s,Y=Math.floor(j/W)*s,e=dist(one,X,Y),p=at(j);
+      if(e<.98||Math.abs(X-o.x)>o.a*2.1||!hairy(p)||(Y<o.y+o.b*.4?e>1.95:Y>o.y+o.b*2.3||df(p,tone)>120))continue;m[j]=1;q.push(j)}}}
+  // 2는 가장자리가 아닌 안쪽 머리카락
+  for(let i=0;i<m.length;i++)if(m[i]&&m[i-1]&&m[i+1]&&m[i-W]&&m[i+W])m[i]=2;
+  return(x,y,deep)=>{const i=Math.floor(y/s)*W+Math.floor(x/s);return x>=0&&y>=0&&x<w&&y<h&&m[i]>(deep?1:0)};
+}
+let beat=0;
+// 인물 반짝이: 머리카락의 윤기 나는 곳, 그리고 다른 효과와 똑같이 어두운 곳. 머리카락 것은 얼굴 기준 자리라 고개를 움직이면 따라감
+function starsPerson(T,raw,w,h,O,hair,dark,light,snap){
+  const s=w>250?2:1,W=Math.floor(w/s),H=Math.floor(h/s),D=new Uint8Array(W*H);for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const j=y*s*w+x*s;D[i]=T[j]>.2&&raw[j]>44||hair(x*s,y*s)?1:0}
+  const blk=(f,x,y)=>{if(x<0||y<0||x>=W||y>=H)return;for(let b=0;b<s;b++)for(let a=0;a<s;a++)f((y*s+b)*w+x*s+a)},draw=(x,y,k)=>{const n=k+1;for(let b=-n;b<=n;b++)for(let a=-n;a<=n;a++)if(Math.abs(a)+Math.abs(b)<=n)blk(dark,x+a,y+b);const on=(a,b)=>blk(light,x+a,y+b);on(0,0);for(let i=1;i<=(k===2?3:k);i++){on(i,0);on(-i,0);on(0,i);on(0,-i)}if(k===2){on(1,1);on(-1,1);on(1,-1);on(-1,-1)}};
+  stars(D,W,H,draw,(x,y)=>dist(O,x*s,y*s)>1.12);
+  beat+=snap?0:1;for(const o of O){const g=Math.max(5,o.a/s*.25);for(let v=-13;v<15;v++)for(let u=-11;u<11;u++){const q=Math.imul(u*73856093^v*19349663^977,2654435761)>>>0;if(q%10>5)continue;
+      let x=Math.round(o.x/s+(u+(q>>>5)%10/10)*g),y=Math.round(o.y/s+(v+(q>>>9)%10/10)*g),bx=-1,by=0,bt=-1;
+      for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const X=x+a,Y=y+b;if(X<4||Y<4||X>=W-4||Y>=H-4||!hair(X*s,Y*s,1))continue;const t=T[Y*s*w+X*s];if(t>bt){bt=t;bx=X;by=Y}}
+      if(bx<0||dist(O,bx*s,by*s)<1.04)continue;const c=(q>>>14)%12,ph=snap?0:((q>>>18)%44+beat)%44;if(ph>30)continue;let k=c<2?2:c<6?1:0;if(!snap&&(ph<5||ph>25))k=Math.max(0,k-1);draw(bx,by,k)}}
+}
+const starPix=(w,on)=>(x,y,k)=>{const p=(a,b)=>on((y+b)*w+x+a);p(0,0);for(let i=1;i<=(k===2?3:k);i++){p(i,0);p(-i,0);p(0,i);p(0,-i)}if(k===2){p(1,1);p(-1,1);p(1,-1);p(-1,-1)}};
+// 카메라가 움직인 만큼 별도 같이 움직이게 함. 가로, 세로 밝기 모양을 기준 장면과 맞춰 봄
+const SKY={x:0,y:0,kx:0,ky:0,c:null,r:null};
+function sky(L,w,h,snap){
+  if(snap){SKY.c=null;return}
+  const c=new Float32Array(w),r=new Float32Array(h);for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){c[x]+=L[i]/h;r[y]+=L[i]/w}
+  const key=()=>{SKY.c=c;SKY.r=r;SKY.kx=SKY.x;SKY.ky=SKY.y};if(!SKY.c||SKY.c.length!==w||SKY.r.length!==h)return key();
+  const M=Math.round(w*.09),fit=(a,b)=>{const n=a.length,e=[];let k=0;for(let d=-M;d<=M;d++){let m=0,s=0,l=Math.max(0,d),z=Math.min(n,n+d);for(let i=l;i<z;i++)m+=b[i]-a[i-d];m/=z-l;for(let i=l;i<z;i++)s+=Math.abs(b[i]-a[i-d]-m);e.push(s/(z-l));if(e.at(-1)<e[k])k=e.length-1}return e[k]<e[M]*.82?k-M:0};
+  const dx=fit(SKY.c,c),dy=fit(SKY.r,r);SKY.x=SKY.kx+dx/w;SKY.y=SKY.ky+dy/w;if(Math.abs(dx)>M*.5||Math.abs(dy)>M*.5||(dx||dy)&&++SKY.n>20){SKY.n=0;key()}
+}
+SKY.n=0;
+function braille(lv,w,h,m){
+  return()=>{let t='';const bit=[[0,3],[1,4],[2,5],[6,7]];for(let y=0;y<h;y+=4){for(let X=0;X<w;X+=2){let c=0;for(let j=0;j<4&&y+j<h;j++)for(let k=0;k<2;k++)if(lv[(y+j)*w+X+k]>=m)c|=1<<bit[j][k];t+=String.fromCharCode(0x2800+c)}t+='\n'}return t};
+}
+function grid(sw,sh,area){
+  const ar=sw/sh;if(S.kind==='fc'&&S.face==='glow'){const q=Math.sqrt(area*ar);let w=Math.round(S.det*4*(ar>1?1.25:1)/4)*4;const z=Math.max(1,Math.round(q/w));return[w,Math.max(4,Math.round(w/ar/4)*4),z,z]}
+  if(S.kind!=='tx'){let w=Math.round(S.det*(S.kind==='fc'?2.4:S.col==='color'?3.4:2)*(ar>1?1.25:1));w+=w%2;let h=Math.max(2,Math.round(w/ar));h+=h%2;const z=Math.max(2,Math.round(Math.sqrt(area*ar)/w));return[w,h,z,z]}
+  const a=activeSet().a;let c=Math.round(S.det*(a===1?.62:1)*(ar>1?1.25:1));c+=c%2;const cw=Math.max(4,Math.round(Math.sqrt(area*ar)/c)),ch=Math.round(cw/a);let r=Math.max(2,Math.round(cw*c/ar/ch));r+=r%2;return[c,r,cw,ch];
+}
+// 카메라 색감을 지키는 컬러. 색 비율은 원본 그대로 두고 밝기만 바꿈
+const natural=(raw,N)=>{const V=new Float32Array(N),e=ev(),c=(S.con-15)/100;for(let i=0;i<N;i++){const t=(raw[i]/255*e-.5)*c+.5;V[i]=t<0?0:t>1?1:t}return V};
+const keepHue=(d,p,L,to)=>{const m=Math.max(d[p],d[p+1],d[p+2],1),k=Math.min(to*255/Math.max(L,6),255/m);d[p]*=k;d[p+1]*=k;d[p+2]*=k};
+function renderPx(cv,src,sw,sh,mir,area,snap){
+  const col=colNow(),pat=S.pat,rgb=colNow().id==='color',[w,h,z]=grid(sw,sh,area),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h;
+  const base=pat==='check'?flat(raw,w,h):raw,L=local(base,w,h,.55);levels(L,snap);
+  const pal=(col.p||[col.b,col.i].sort((a,b)=>lumOf(a)-lumOf(b))).map(u32),n=pal.length-1,con=S.con/100,ex=ev(),V=new Float32Array(N),lv=new Uint8Array(N);
+  for(let i=0;i<N;i++){const t=(Math.max(0,(L[i]-lo)/(hi-lo))*ex-.5)*con+.5;V[i]=Math.pow(t<0?0:t>1?1:t,col.g||1)}
+  const thr=(x,y)=>pat==='bayer'?(B4[(y&3)*4+(x&3)]+.5)/16:pat==='dot'?(DOT[(y&3)*4+(x&3)]+.5)/16:pat==='line'?LINE[x&3]:0;
+  const pick=(v,m,x,y)=>{v*=m;const b=Math.floor(v),f=v-b;if(b>=m)return m;return b+(pat==='check'?(f<(rgb?.27:.4)?0:f>(rgb?.73:.6)?1:(x+y)&1):f>thr(x,y)?1:0)};
+  if(rgb){const C=natural(pat==='check'?base:raw,N);for(let i=0;i<N;i++)V[i]=C[i];
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const q=pick(V[i],5,x,y)/5;keepHue(d,i*4,raw[i],q);lv[i]=q>.5?1:0}
+  }else if(pat==='diff'){                                        // 앳킨슨 오차 확산
+    const E=V.slice();for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const k=Math.min(n,Math.max(0,Math.round(E[i]*n))),e=(E[i]-k/n)/8;lv[i]=k;
+      if(x+1<w){E[i+1]+=e;if(y+1<h)E[i+w+1]+=e}if(x+2<w)E[i+2]+=e;if(y+1<h){E[i+w]+=e;if(x)E[i+w-1]+=e}if(y+2<h)E[i+2*w]+=e}
+  }else for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)lv[i]=pick(V[i],n,x,y);
+  if(pat==='check'&&!rgb&&n===1)for(let y=0;y<h-1;y++)for(let x=0,i=y*w;x<w-1;x++,i++){   // 같은 색으로 뭉친 곳에는 윤곽선을 그림
+    const a=V[i],g=Math.max(Math.abs(a-V[i+1]),Math.abs(a-V[i+w]));if(g>.13){if(a<.4&&V[i+1]<.4&&V[i+w]<.4)lv[i]=1;else if(a>.6&&V[i+1]>.6&&V[i+w]>.6)lv[i]=0}}
+  if(S.star){sky(raw,w,h,snap);const D=new Uint8Array(N);for(let i=0;i<N;i++)D[i]=rgb?(V[i]>.12?1:0):pat==='bayer'?(V[i]>.13?1:0):lv[i]?1:0;
+    const on=starPix(w,i=>{if(rgb){d[i*4]=d[i*4+1]=d[i*4+2]=255}else lv[i]=n});
+    stars(D,w,h,(x,y,k)=>{if(rgb||pat==='bayer')for(let b=-k-1;b<=k+1;b++)for(let a=-k-1;a<=k+1;a++){const j=(y+b)*w+x+a;lv[j]=0;if(rgb)d[j*4]=d[j*4+1]=d[j*4+2]=8}on(x,y,k)})}
+  if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
+  sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}
+  const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,w*z,h*z);
+  return braille(lv,w,h,rgb?1:(n+1)/2);
+}
+// ---------- 인물용: 피부는 맑게, 눈코입과 머리카락은 또렷하게 ----------
+function box(L,w,h,R){const I=integ(L,w,h),W=w+1,o=new Float32Array(L.length);
+  for(let y=0,i=0;y<h;y++){const a=Math.max(0,y-R),b=Math.min(h,y+R+1);for(let x=0;x<w;x++,i++){const c=Math.max(0,x-R),d=Math.min(w,x+R+1);o[i]=(I[b*W+d]-I[a*W+d]-I[b*W+c]+I[a*W+c])/((b-a)*(d-c))}}return o}
+const B8=(()=>{const m=(x,y,n)=>n<2?0:4*m(x%(n/2),y%(n/2),n/2)+[[0,2],[3,1]][y>=n/2?1:0][x>=n/2?1:0],o=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++)o.push((m(x,y,8)+.5)/64);return o})();
+// v(0~1)가 밝은 점이면 true
+const FACE={
+  soft:(v,x,y)=>v>B8[(y&7)*8+(x&7)]*.86+.05};
+let fg=1;
+function renderFc(cv,src,sw,sh,mir,area,snap){
+  const col=colNow(),st=S.face,rgb=colNow().id==='color',[w,h,z]=grid(sw,sh,area),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h,pal=(col.p||[col.b,col.i].sort((a,b)=>lumOf(a)-lumOf(b))).map(u32),n=pal.length-1;
+  const O=ovals(findFaces(src,mir,snap),w,h),hair=S.star?(faces.length?findHair(d,w,h,O):()=>false):null;
+  const f=flat(raw,w,h),b1=box(raw,w,h,1),b4=box(raw,w,h,Math.max(3,Math.round(w/60))),T=new Uint8Array(N),hist=new Uint32Array(256),skin=new Uint8Array(N);let cnt=0;
+  for(let i=0,p=0;i<N;i++,p+=4){T[i]=(f[i]+b1[i])/2;const R=d[p],G=d[p+1],B=d[p+2],cb=128-.169*R-.331*G+.5*B,cr=128+.5*R-.419*G-.081*B;if(cr>134&&cr<176&&cb>76&&cb<128&&raw[i]>40){skin[i]=1;hist[T[i]]++;cnt++}}
+  const E=local(T,w,h,.16);levels(E,snap);
+  const span=Math.max(50,hi-lo);let g=1;                          // 피부 밝기에 노출을 맞춤
+  if(cnt>N*.03){let m=0,s=0;while(m<255&&(s+=hist[m])<cnt*.5)m++;const v=Math.min(.95,Math.max(.08,(m-lo)/span));g=Math.min(1.2,Math.max(.5,Math.log(st==='soft'?.74:.7)/Math.log(v)))}
+  fg+=(g-fg)*(snap?1:.15);
+  const con=S.con/115,V=new Float32Array(N),lv=new Uint8Array(N),ln=new Int8Array(N),k=st==='soft'?1.5:1;
+  for(let i=0;i<N;i++){let t=(E[i]-lo)/span;t=Math.min(1,Math.pow(t<0?0:t>1?1:t,fg)*ev());t=(t-.5)*con+.5;V[i]=Math.pow(t<0?0:t>1?1:t,n>1?col.g||1:1);
+    const D=(b1[i]-b4[i])/Math.max(28,b4[i]*.6+span*.15);if(D<-(skin[i]?.17:.23)*k)ln[i]=-1;else if(D>.3*k&&V[i]<.34)ln[i]=1}
+  const bit=FACE[st]||FACE.soft;
+  if(rgb){const C=natural(raw,N);for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const t=Math.min(1,Math.pow(C[i],.82))*5,b=Math.min(4,Math.floor(t)),q=(b+(bit(t-b,x,y)?1:0))/5;keepHue(d,i*4,raw[i],q);lv[i]=q>.5?1:0}}
+  else for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const t=V[i]*n,b=Math.min(n-1,Math.floor(t));lv[i]=ln[i]<0?0:ln[i]>0?Math.min(n,b+1):b+(bit(t-b,x,y)?1:0)}
+  if(S.star){sky(raw,w,h,snap);const f=v=>i=>{if(rgb){d[i*4]=d[i*4+1]=d[i*4+2]=v?255:14}else lv[i]=v?n:0};starsPerson(rgb?natural(raw,N):V,raw,w,h,O,hair,f(0),f(1),snap)}
+  if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
+  sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}
+  const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,w*z,h*z);
+  return braille(lv,w,h,rgb?1:(n+1)/2);
+}
+// ---------- 인물용: 얼굴에서 멀어질수록 점이 커짐 ----------
+let classify=null,faces=[],miss=0,nth=0,faceFix=null;
+try{if(window.pico&&window.FACE_DATA)classify=pico.unpack_cascade(Int8Array.from(atob(window.FACE_DATA),c=>c.charCodeAt(0)))}catch(e){console.warn(e)}
+const fdc=mk(2,2),fdx=fdc.getContext('2d',{willReadFrequently:true});
+// 얼굴 위치를 화면 너비, 높이에 대한 비율로 돌려줌. 영상에서는 세 장마다 찾고 천천히 따라감
+function findFaces(src,mir,snap){
+  if(faceFix)return faceFix;
+  if(classify&&(snap||!faces.length||nth++%3===0)){
+    const w=AR>1?240:176,h=Math.round(w/AR);if(fdc.width!==w||fdc.height!==h){fdc.width=w;fdc.height=h}
+    place(fdx,src,w,h,mir);const d=fdx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);for(let i=0,p=0;i<g.length;i++,p+=4)g[i]=(d[p]*77+d[p+1]*150+d[p+2]*29)>>8;
+    const q=pico.cluster_detections(pico.run_cascade({pixels:g,nrows:h,ncols:w,ldim:w},classify,{shiftfactor:snap?.08:.12,minsize:24,maxsize:Math.min(w,h),scalefactor:snap?1.08:1.14}),.2).filter(f=>f[3]>(snap?FQ:FQ*.4)).slice(0,5).map(f=>({x:f[1]/w,y:f[0]/h,s:f[2]/w}));
+    if(snap){faces=q;miss=0}
+    else if(q.length){miss=0;faces=q.map(f=>{const o=faces.find(o=>Math.hypot(o.x-f.x,(o.y-f.y)/AR)<f.s*.6);return o?{x:o.x+(f.x-o.x)*.4,y:o.y+(f.y-o.y)*.4,s:o.s+(f.s-o.s)*.3}:f})}
+    else if(++miss>8)faces=[];
+  }
+  return faces.length?faces:[{x:.5,y:.44,s:AR>1?.32:.55,none:true}];
+}
+let FQ=30;
+const smooth=(a,b,x)=>{x=x<a?0:x>b?1:(x-a)/(b-a);return x*x*(3-2*x)};
+// 얼굴 타원까지의 거리: 1이면 얼굴 가장자리
+const ovals=(F,W,H)=>F.map(f=>({x:f.x*W,y:f.y*H+f.s*W*.08,a:f.s*W*.48,b:f.s*W*.63})),dist=(O,x,y)=>{let m=99;for(const o of O){const u=(x-o.x)/o.a,v=(y-o.y)/o.b,d=u*u+v*v;if(d<m)m=d}return Math.sqrt(m<9801?m:99)};
+// 얼굴이 가장 예쁘게 보이는 밝기로 맞춘 명암(0~1)
+function faceTone(L,w,h,O,aim,snap){
+  levels(L,snap);const span=Math.max(50,hi-lo),hs=new Uint32Array(256),con=S.con/100,e=ev(),T=new Float32Array(L.length);let c=0;
+  const sk=w>200?3:1;for(let y=0;y<h;y+=sk)for(let x=0;x<w;x+=sk)if(dist(O,x,y)<.75){hs[L[y*w+x]]++;c++}
+  let g=.85;if(c){let m=0,s=0;while(m<255&&(s+=hs[m])<c*.6)m++;g=Math.min(1.25,Math.max(.38,Math.log(aim)/Math.log(Math.min(.95,Math.max(.06,(m-lo)/span)))))}
+  fg+=(g-fg)*(snap?1:.12);const lut=new Float32Array(256);for(let v=0;v<256;v++){const t=Math.pow(Math.min(1,Math.max(0,(v-lo)/span)),fg)*e;lut[v]=Math.min(1,Math.max(0,(t-.5)*con+.5))}
+  for(let i=0;i<T.length;i++)T[i]=lut[L[i]];return T;
+}
+const tint=(c,on)=>S.hue&&on?shift(c,S.hue,1):c;
+function renderGlow(cv,src,sw,sh,mir,area,snap){
+  const col=colNow(),rgb=col.id==='color',auto=col.id==='auto',[w,h,z]=grid(sw,sh,area),F=findFaces(src,mir,snap),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h,O=ovals(F,w,h);
+  const hair=S.star?(faces.length?findHair(d,w,h,O):()=>false):null;
+  const L=box(raw,w,h,1),U=new Uint8Array(N);for(let i=0;i<N;i++)U[i]=L[i]*.45+raw[i]*.55;const T=faceTone(U,w,h,O,.84,snap);for(let i=0;i<N;i++)U[i]=T[i]*255;const B=box(U,w,h,Math.round(w/16));
+  const [dk,lt]=[col.b,col.i].sort((a,b)=>lumOf(a)-lumOf(b)),ink=rgbOf(auto?tint('#10152e',1):rgb?'#10131f':dk),ice=rgbOf(auto?tint('#e4ecff',1):lt),ro=rgbOf(col.k||lt),I=(255<<24|ink[2]<<16|ink[1]<<8|ink[0])>>>0,lv=new Uint8Array(N);
+  const D=new Float32Array((w>>2)*((h>>2)+1)+w),W4=w>>2;for(let y=0;y<=h>>2;y++)for(let x=0;x<W4;x++)D[y*W4+x]=dist(O,x*4+2,y*4+2);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+    const X=x>>1,Y=y>>1,b4=B4[(Y&3)*4+(X&3)]/16,e=D[(y>>2)*W4+Math.min(W4-1,x>>2)],big=e+(b4-.5)*.9>1.9,j=big?Math.min(N-1,(Y*2)*w+X*2):i;
+    const t=T[j]*(e<1.1?1.06:.92)+B[j]/255*.16-(e<1.1?.15:.08)-(e>1.3?.34*smooth(1.3,3.4,e):0),on=t>(big?B8[(Y&7)*8+(X&7)]:B8[(y&7)*8+(x&7)]);
+    if(!on){o[i]=I;continue}lv[i]=1;const p=i*4;
+    if(rgb)keepHue(d,p,raw[i],Math.min(1,raw[i]/255*1.25+.06));
+    if(!rgb){const k=(e>1.4?smooth(1.4,3.2,e)*.6:0)+(e<1?Math.max(0,.24-Math.abs(e-.62))*.9:0);d[p]=ice[0]+(ro[0]-ice[0])*k;d[p+1]=ice[1]+(ro[1]-ice[1])*k;d[p+2]=ice[2]+(ro[2]-ice[2])*k}
+  }
+  if(S.star){sky(raw,w,h,snap);const C=(255<<24|ice[2]<<16|ice[1]<<8|ice[0])>>>0;starsPerson(T,raw,w,h,O,hair,i=>{lv[i]=0;o[i]=I},i=>{lv[i]=1;o[i]=C},snap)}
+  sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}
+  const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,w*z,h*z);
+  x.globalCompositeOperation='screen';for(const e of O)halo(x,e,z,3,`rgba(${ice},.11)`,`rgba(${ice},0)`);x.globalCompositeOperation='source-over';   // 얼굴 둘레의 은은한 빛
+  return braille(lv,w,h,1);
+}
+// 얼굴 타원 모양의 그라데이션
+function halo(x,e,z,r,a,b,from=.1){x.save();x.translate(e.x*z,e.y*z);x.scale(e.a*z,e.b*z);const g=x.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,a);g.addColorStop(from,a);for(let i=1;i<6;i++)g.addColorStop(from+(1-from)*i/6,a.replace(/[\d.]+\)$/,m=>(parseFloat(m)*(1-smooth(0,1,i/6))).toFixed(3)+')'));g.addColorStop(1,b);x.fillStyle=g;x.beginPath();x.arc(0,0,r,0,7);x.fill();x.restore()}
+const isIm=()=>S.kind==='fc';
+function render(...a){AR=a[2]/a[3];return(S.kind==='px'?renderPx:S.kind==='fc'?(S.face==='glow'?renderGlow:renderFc):renderTx)(...a)}
+function renderTx(cv,src,sw,sh,mir,area,snap){
+  const set=activeSet(),col=colNow(),[cols,rows,cw,ch]=grid(sw,sh,area);
+  const W=cw*cols,H=ch*rows, A=atlas(cw,ch,set,col);
+  const {im,L:raw}=sample(src,cols,rows,mir),d=im.data,N=cols*rows,L=local(raw,cols,rows,.45);levels(L,snap);
+  const light=parseInt(col.b.slice(1,3),16)>128, con=S.con/100, map=new Uint8ClampedArray(256);
+  for(let v=0;v<256;v++){let t=(Math.max(0,(v-lo)/(hi-lo))*ev()-.5)*con+.5; map[v]=255*(light?1-t:t)}
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  const x=cv.getContext('2d'); if(!buf||buf.width!==W||buf.height!==H)buf=x.createImageData(W,H);
+  const o=new Uint32Array(buf.data.buffer),{px,lut}=A,cell=cw*ch,idx=new Uint8Array(N);
+  for(let r=0,i=0;r<rows;r++)for(let c=0;c<cols;c++,i++){
+    let q=(idx[i]=lut[map[L[i]]])*cell,p=r*ch*W+c*cw;
+    for(let y=0;y<ch;y++,p+=W-cw)for(let z=0;z<cw;z++)o[p++]=px[q++];
+  }
+  const extra=new Map();
+  if(S.star){sky(raw,cols,rows,snap);const sp=lut[0],K=atlas(cw,ch,{c:' ·+*|-',a:set.a},col),G=[...' ·+*|-'];
+    const at=(c,r,g)=>{const k=K.cs.indexOf(g)*cell;extra.set(r*cols+c,g);if(col.id==='color'){const p=(r*cols+c)*4;d[p]=d[p+1]=d[p+2]=255}for(let y=0;y<ch;y++)o.set(K.px.subarray(k+y*cw,k+(y+1)*cw),(r*ch+y)*W+c*cw)};
+    stars(idx.map(v=>v===sp?0:1),cols,rows,(c,r,k)=>{at(c,r,k===2?'*':k?'+':'·');if(k===2){at(c-1,r,'-');at(c+1,r,'-');at(c,r-1,'|');at(c,r+1,'|')}},null,9)}
+  x.putImageData(buf,0,0);
+  if(colNow().id==='color'){
+    for(let p=0;p<d.length;p+=4){const m=Math.max(d[p],d[p+1],d[p+2],1),g=(95+m*.63)/m;d[p]*=g;d[p+1]*=g;d[p+2]*=g}
+    sx.putImageData(im,0,0); x.globalCompositeOperation='multiply';x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,W,H);x.globalCompositeOperation='source-over';
+  }
+  return ()=>{let t='';for(let r=0,i=0;r<rows;r++){let l='';for(let c=0;c<cols;c++,i++)l+=extra.get(i)||A.cs[idx[i]];t+=l.trimEnd()+'\n'}return t};
+}
+
+const place=(x,src,W,H,mir)=>{const[a,b,c,d]=crop(src,W/H);x.setTransform(mir?-1:1,0,0,1,mir?W:0,0);x.drawImage(src,a,b,c,d,0,0,W,H);x.setTransform(1,0,0,1,0,0)};
+const rgbOf=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
