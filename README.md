@@ -48,5 +48,6 @@
 ## 사용한 것
 
 - 얼굴 찾기: pico.js, Nenad Markus, MIT (`assets/pico-LICENSE.txt`)
+- 사람 윤곽 찾기: MediaPipe Tasks Vision, Google, Apache 2.0 (CDN에서 불러옴)
 - 영상 처리: mediabunny (CDN에서 불러옴)
 - 글꼴: Galmuri (CDN에서 불러옴)
