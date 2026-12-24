@@ -5,7 +5,7 @@ dvid.setAttribute('playsinline','');dvid.src='assets/demo.mp4';const calm=matchM
 const demo=()=>dvid.readyState>1&&!dvid.paused?dvid:dimg.complete&&dimg.naturalWidth?dimg:null,playDemo=()=>{if(!calm)dvid.play().catch(()=>{})};
 
 // ---------- 픽셀 아이콘 ----------
-const ICON={fx:'....#....../....#....../...###...#./...###..###/#######..#./...###...../...###...../....#...#../....#..###./.........#..',d1:'####/####/####/####',d2:'#.#.#.#/......./#.#.#.#/......./#.#.#.#/......./#.#.#.#',up:'....#..../...###.../..#####../.###.###./###...###',grid:'...#...#.../...#...#.../...#...#.../###########/...#...#.../...#...#.../...#...#.../###########/...#...#.../...#...#.../...#...#...',level:'#.........#/#.........#/#...###...#/#####.#####/#...###...#/#.........#/#.........#',clock:'...#####.../..#.....#../.#...#...#./#....#....#/#....#....#/#....###..#/#.........#/#.........#/.#.......#./..#.....#../...#####...',spk:'....#....../...##...#../#####.#..#./#####..#.#./#####..#.#./#####.#..#./...##...#../....#......',mute:'....#....../...##.#...#/#####..#.#./#####...#../#####...#../#####..#.#./...##.#...#/....#......',tree:'....###..../...#####.../..#######../..#######../.#########./.####.####./..##.#.##../....###..../.....#...../.....#...../..#######..',
+const ICON={fx:'....#....../....#....../...###...#./...###..###/#######..#./...###...../...###...../....#...#../....#..###./.........#..',d1:'####/####/####/####',d2:'#.#.#.#/......./#.#.#.#/......./#.#.#.#/......./#.#.#.#',up:'....#..../...###.../..#####../.###.###./###...###',grid:'...#...#.../...#...#.../...#...#.../###########/...#...#.../...#...#.../...#...#.../###########/...#...#.../...#...#.../...#...#...',level:'#.........#/#.........#/#...###...#/#####.#####/#...###...#/#.........#/#.........#',eye:'...#####.../..#.....#../.#..###..#./#..#####..#/#..##.##..#/#..#####..#/.#..###..#./..#.....#../...#####...',dice:'#########/#.......#/#.##....#/#.##....#/#...#...#/#....##.#/#....##.#/#.......#/#########',clock:'...#####.../..#.....#../.#...#...#./#....#....#/#....#....#/#....###..#/#.........#/#.........#/.#.......#./..#.....#../...#####...',spk:'....#....../...##...#../#####.#..#./#####..#.#./#####..#.#./#####.#..#./...##...#../....#......',mute:'....#....../...##.#...#/#####..#.#./#####...#../#####...#../#####..#.#./...##.#...#/....#......',tree:'....###..../...#####.../..#######../..#######../.#########./.####.####./..##.#.##../....###..../.....#...../.....#...../..#######..',
 man:'...#####.../..#######../..##...##../..#.....#../..#.#.#.#../..#.....#../...#...#.../....###..../..#######../.#########./.#########.',
 star:'....#..../....#..../....#..../...###.../#########/...###.../....#..../....#..../....#....',pic:'###########/#.........#/#......##.#/#......##.#/#..#......#/#.###...#.#/#####.#####/#.#.#.#.#.#/##.#.#.#.##/#.#.#.#.#.#/###########',
 flip:'...#####...#/..#.....#.##/.#.......###/.#......####/............/............/####......#./###.......#./##.#.....#../#...#####...',
@@ -16,7 +16,7 @@ vid:'########.../#......#..#/#......#.##/#......####/#......####/#......#.##/#..
 txt:'########.../#......##../#......###./#.####....#/#.........#/#.#######.#/#.........#/#.#####...#/#.........#/###########',
 copy:'########.../#......#.../#..########/#..#......#/#..#.####.#/#..#......#/#..#.####.#/####......#/...#.####.#/...#......#/...########'};
 const pix=(rows,z)=>{const w=rows[0].length;return`<svg width="${w*z}" height="${rows.length*z}" viewBox="0 0 ${w} ${rows.length}" aria-hidden="true"><path d="${rows.map((r,y)=>[...r].map((c,x)=>c==='#'?`M${x} ${y}h1v1h-1z`:'').join('')).join('')}"/></svg>`};
-document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=pix(ICON[e.dataset.i].split('/'),e.closest('.big,#star,#top')?2:2.5));
+document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=pix(ICON[e.dataset.i].split('/'),e.closest('.big,#top2,#top')?2:2.5));
 const shutter=k=>{const n=26,R=[];for(let y=0;y<n;y++){let r='';for(let x=0;x<n;x++){const a=x-12.5,b=y-12.5,d=Math.hypot(a,b);
   r+=d<13&&d>10.6||(k==='stop'?Math.abs(a)<5&&Math.abs(b)<5:d<8.7&&(k==='photo'||(d>7.4||(x+y)%2)))?'#':'.'}R.push(r)}return pix(R,3)};
 
@@ -39,7 +39,7 @@ function ui(){
   const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',edit=shoot||st==='done';
   on('hi',st==='home'&&!open);on('wait',st==='conv');on('out',st==='done'&&!stale);$('view').style.visibility=st==='done'&&!stale?'hidden':'';on('rec',st==='rec');
   $('view').classList.toggle('fill',S.ratio==='full'&&(src.k==='demo'||src.k==='live'));
-  on('flip',st==='live'&&src.k==='live');on('tim',shoot);for(const k of['grid','level']){on(k+'Btn',shoot);$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('back',st==='done'||st==='conv');
+  on('flip',st==='live'&&src.k==='live');on('tim',shoot);for(const k of['grid','level']){on(k+'Btn',shoot);$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image');if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
   on('r1',st!=='done'&&st!=='conv');on('save',st==='done');on('mode',st!=='done'&&st!=='conv');on('fx',edit);for(const i of['copy','txt'])on(i,st==='done'&&made.ext==='png'&&!!made.text.trim());$('saveT').textContent=stale?'다시 변환':'저장';
   $('r2').style.visibility=st==='rec'||st==='count'?'hidden':'';$('adj').style.visibility=edit?'':'hidden';if(!shoot||open)$('coach').hidden=true;
   document.body.classList.toggle('open',open&&edit);$('sheet').classList.toggle('off',!open||!edit);on('bar',!(open&&edit));
@@ -49,17 +49,19 @@ function ui(){
   $('star').setAttribute('aria-checked',S.star);document.querySelectorAll('#cols .tile').forEach(b=>{const k=b.dataset.v.slice(4);b.hidden=face?k==='cherry'||k==='cobalt':k==='auto'});
   on('ownRow',S.kind==='tx'&&S.set==='own');
   document.querySelectorAll('.tile').forEach(b=>{const[k,v]=b.dataset.v.split(':');b.setAttribute('aria-pressed',k==='col'?(face?S.colF:S.col)===v:S.kind===(k==='pat'?'px':k==='face'?'fc':'tx')&&S[k]===v)});
-  for(const k in PAR)$(k).value=S[k];
-  $('reset').disabled=S.det===80&&S.ev===0&&S.con===115;requestAnimationFrame(()=>more());
+  for(const[k,[,a,z]]of Object.entries(PAR)){$(k).value=S[k];$(k).style.setProperty('--p',(S[k]-a)/(z-a)*100+'%')}
+  $('reset').disabled=S.det===80&&S.ev===0&&S.con===115&&ZOOM===1;requestAnimationFrame(()=>more());
   $('onT').textContent=noCam?(S.mode==='video'?'영상 찍기':'사진 찍기'):'카메라 켜기';
 }
 function clearMade(){if(made){URL.revokeObjectURL(made.url);made=null}stale=false;$('out').replaceChildren()}
 function drop(){ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null}dvid.pause();
   if(src.el?.pause)src.el.pause(); src.ac?.close(); if(src.url)URL.revokeObjectURL(src.url);held=null}
 function home(){clearMade();drop();src={k:'demo'};playDemo();say('');ui()}
+// 다른 앱에 다녀오면 아이폰이 카메라를 끊을 때가 있음
+const camLost=()=>stream?.getVideoTracks()[0]?.readyState!=='live';
 // 결과를 닫으면 찍던 카메라로 돌아감
 function leave(){
-  if(held){clearMade();if(src.el!==cam){src.el?.pause?.();if(src.url)URL.revokeObjectURL(src.url)}src=held;held=null;cam.play().catch(()=>{});say('');return ui()}
+  if(held){clearMade();if(src.el!==cam){src.el?.pause?.();if(src.url)URL.revokeObjectURL(src.url)}src=held;if(camLost()){held=null;say('');return live()}held=null;cam.play().catch(()=>{});say('');return ui()}
   const again=wasLive;home();if(again)live();
 }
 async function live(){
@@ -69,7 +71,7 @@ async function live(){
     try{await s.getVideoTracks()[0].applyConstraints({width:{ideal:1920},height:{ideal:1440},frameRate:{min:24,ideal:30}})}catch{}   // 어두워도 프레임을 덜 낮추도록 요청
     drop();stream=s;cam.srcObject=s;await cam.play();wasLive=true;
     src={k:'live',el:cam,mir:s.getVideoTracks()[0].getSettings().facingMode!=='environment'&&(front||!/iPhone|Android/.test(navigator.userAgent))};say('');
-    if(S.hint!==3){S.hint=3;keep();setTimeout(()=>{if(src.k==='live'&&!open)$('coach').hidden=false;setTimeout(()=>$('coach').hidden=true,6500)},200);say('위아래로 끌면 노출, 좌우로 끌면 대비, 휙 넘기면 비디오로 바뀌어요',5500)}
+    if(S.hint!==4){S.hint=4;keep();setTimeout(()=>{if(src.k==='live'&&!open)$('coach').hidden=false;setTimeout(()=>$('coach').hidden=true,6500)},200);say('위아래로 끌면 노출, 좌우로 끌면 대비, 두 손가락을 벌리면 확대돼요',5500)}
   }catch(e){
     noCam=true;wasLive=false;drop();src={k:'demo'};playDemo();$('hint').hidden=false;
     $('hint').textContent=e?.name==='NotFoundError'?'카메라를 찾지 못했어요':e?.name==='NotAllowedError'?'카메라 권한을 허용하고 다시 열면 바로 찍을 수 있어요':'여기서는 실시간 카메라가 안 돼요. Safari에서 열면 돼요';
@@ -122,6 +124,6 @@ let dev=0;
 function develop(){const n=++dev,[e,w,h]=size(),c=mk(2,2),t=render(c,e,w,h,false,3.4e6,true)();buf=null;
   c.toBlob(b=>{if(n!==dev||src.k!=='image')return;if(b)show(b,'png',t);else{leave();say('사진을 만들지 못했어요. 세밀도를 낮춰 보세요',5000)}},'image/png')}
 function photo(){ // 찍은 순간을 그대로 보관해서, 찍은 뒤에도 무늬와 색을 바꿀 수 있게 함
-  const[e,w,h]=size();if(!w)return;const c=mk(w,h),x=c.getContext('2d');if(src.mir)x.setTransform(-1,0,0,1,w,0);x.drawImage(e,...crop(e,w/h),0,0,w,h);
+  const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);const c=mk(w,h),x=c.getContext('2d');if(src.mir)x.setTransform(-1,0,0,1,w,0);x.drawImage(e,...crop(e,w/h),0,0,w,h);
   held=src;cam.pause();src={k:'image',el:c,w,h};develop();
 }

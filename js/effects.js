@@ -20,9 +20,9 @@ let colKey='',colVal=null;
 function shift(h,H,abs){const[R,G,B]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),M=Math.max(R,G,B),m=Math.min(R,G,B),l=(M+m)/2,d=M-m;let s=d?d/(1-Math.abs(2*l-1)):0,u=d?(M===R?((G-B)/d+6)%6:M===G?(B-R)/d+2:(R-G)/d+4)*60:0;
   u=abs?H:(u+H)%360;if(abs)s=Math.max(s,.62);const L=abs?Math.min(.9,Math.max(.09,l)):l,a=s*Math.min(L,1-L),f=n=>{const k=(n+u/30)%12;return Math.round(255*(L-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return'#'+f(0)+f(8)+f(4)}
 function colNow(){const id=S.kind==='fc'?S.colF:S.col,k=id+S.hue;if(k!==colKey){const c=COLS[id];colKey=k;colVal={...c,id,...(S.hue&&id!=='color'?{b:shift(c.b,S.hue,!c.p),i:shift(c.i,S.hue,!c.p),p:c.p?.map(v=>shift(v,S.hue))}:{})}}return colVal}
-// 화면 비율에 맞춰 가운데를 잘라 씀
-let AR=0;
-function crop(s,ar){const w=s.videoWidth||s.naturalWidth||s.width,h=s.videoHeight||s.naturalHeight||s.height;if(!ar||Math.abs(w/h/ar-1)<.02)return[0,0,w,h];return w/h>ar?[(w-h*ar)/2,0,h*ar,h]:[0,(h-w/ar)/2,w,w/ar]}
+// 화면 비율과 확대에 맞춰 가운데를 잘라 씀. 확대는 실시간 카메라에만
+let AR=0,ZOOM=1;
+function crop(s,ar){const w=s.videoWidth||s.naturalWidth||s.width,h=s.videoHeight||s.naturalHeight||s.height;const r=!ar||Math.abs(w/h/ar-1)<.02?[0,0,w,h]:w/h>ar?[(w-h*ar)/2,0,h*ar,h]:[0,(h-w/ar)/2,w,w/ar];if(s!==cam||ZOOM===1)return r;const[x,y,a,b]=r;return[x+a*(1-1/ZOOM)/2,y+b*(1-1/ZOOM)/2,a/ZOOM,b/ZOOM]}
 // ---------- 변환 엔진 ----------
 const FONT='Menlo,"SF Mono",Consolas,"DejaVu Sans Mono","Apple SD Gothic Neo","Noto Sans CJK KR",monospace';
 const atlases=new Map();

@@ -25,16 +25,17 @@ $('levelBtn').onclick=async()=>{
 if(S.level){if(needAsk)S.level=false;else addEventListener('deviceorientation',tilt)}   // 아이폰은 열 때마다 센서 권한을 다시 받아야 함
 let swiped=0;
 const sheet=o=>{if(open!==o){open=o;ui();if(o)seek()}},seek=()=>document.querySelectorAll('.strip:not([hidden]) .tile[aria-pressed=true]').forEach(b=>b.parentNode.scrollLeft=b.offsetLeft-b.parentNode.offsetLeft-140);
-// 화면을 누른 채 위아래로 끌면 노출, 좌우로 천천히 끌면 대비, 빠르게 휙 넘기면 비디오와 사진 전환. 두 번 톡톡 치면 원래대로. 맨 아래에서 위로 밀면 효과 창
-{const el=$('scr'),hud=(k,v)=>{const a=k==='ev'?-100:50,z=k==='ev'?100:220,f=(v-a)/(z-a)*100;$('hud').hidden=false;$('hud').className=k==='ev'?'v':'h';$('hudT').textContent=k==='ev'?`노출 ${v>0?'+':''}${v}`:`대비 ${v-115>0?'+':''}${v-115}`;const i=$('hud').querySelector('i');i.style.cssText=k==='ev'?`top:${100-f}%`:`left:${f}%`;clearTimeout(hud.t);hud.t=setTimeout(()=>$('hud').hidden=true,900)};
-let p=null,tap=0;
-el.addEventListener('pointerdown',e=>{p=e.isPrimary&&!conv&&!work&&!cnt&&!(rec&&!rec.raw)?{x:e.clientX,y:e.clientY,x0:e.clientX,t:e.timeStamp,low:!open&&e.clientY>innerHeight*.7,ev:S.ev,con:S.con,k:null}:null});
-el.addEventListener('pointercancel',()=>p=null);
-el.addEventListener('pointermove',e=>{if(!p)return;const x=e.clientX-p.x,y=e.clientY-p.y;if(!p.k){if(Math.hypot(x,y)<12)return;say('');p.k=Math.abs(y)>Math.abs(x)?(p.low&&y<0&&!rec?'open':'ev'):'con';p.x=e.clientX;p.y=e.clientY;try{el.setPointerCapture(e.pointerId)}catch{}return}
+// 화면을 누른 채 위아래로 끌면 노출, 좌우로 천천히 끌면 대비, 빠르게 휙 넘기면 비디오와 사진 전환. 두 손가락을 벌리면 확대, 두 번 톡톡 치면 원래대로. 맨 아래에서 위로 밀면 효과 창
+{const el=$('scr'),hud=(k,v)=>{if(k==='zoom'){$('hud').hidden=false;$('hud').className='z';$('hudT').textContent=v.toFixed(1)+'×';clearTimeout(hud.t);hud.t=setTimeout(()=>$('hud').hidden=true,900);return}const a=k==='ev'?-100:50,z=k==='ev'?100:220,f=(v-a)/(z-a)*100;$('hud').hidden=false;$('hud').className=k==='ev'?'v':'h';$('hudT').textContent=k==='ev'?`노출 ${v>0?'+':''}${v}`:`대비 ${v-115>0?'+':''}${v-115}`;const i=$('hud').querySelector('i');i.style.cssText=k==='ev'?`top:${100-f}%`:`left:${f}%`;clearTimeout(hud.t);hud.t=setTimeout(()=>$('hud').hidden=true,900)};
+let p=null,tap=0,pinch=null;const pts=new Map(),span=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
+for(const t of['gesturestart','gesturechange'])el.addEventListener(t,e=>e.preventDefault());
+el.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){if(e.isPrimary)pts.clear();pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&src.k==='live'&&!cnt&&!(rec&&!rec.raw)){p=null;pinch={d:span(),z:ZOOM};return}}p=e.isPrimary&&!conv&&!work&&!cnt&&!(rec&&!rec.raw)?{x:e.clientX,y:e.clientY,x0:e.clientX,t:e.timeStamp,low:!open&&e.clientY>innerHeight*.7,ev:S.ev,con:S.con,k:null}:null});
+el.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);p=pinch=null});
+el.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);if(pinch){if(pts.size>1){say('');ZOOM=Math.min(3,Math.max(1,pinch.z*span()/pinch.d));if(ZOOM<1.04)ZOOM=1;hud('zoom',ZOOM)}return}if(!p)return;const x=e.clientX-p.x,y=e.clientY-p.y;if(!p.k){if(Math.hypot(x,y)<12)return;say('');p.k=Math.abs(y)>Math.abs(x)?(p.low&&y<0&&!rec?'open':'ev'):'con';p.x=e.clientX;p.y=e.clientY;try{el.setPointerCapture(e.pointerId)}catch{}return}
   if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(v!==S[p.k])set(p.k,v);hud(p.k,v)});
-el.addEventListener('pointerup',e=>{if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
+el.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(pinch){pinch=null;return ui()}if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
   const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return set('mode',fx<0?'video':'photo')}if(q.k||rec||e.timeStamp-q.t>350)return;
-  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115){S.ev=0;set('con',115);say('노출과 대비를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false)});
+  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM>1){S.ev=0;ZOOM=1;set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false)});
 }
 for(const id of['grab','mode']){let p=null;const el=$(id);el.addEventListener('pointerdown',e=>{p=e.isPrimary?[e.clientX,e.clientY]:null});el.addEventListener('pointercancel',()=>p=null);
   el.addEventListener('pointerup',e=>{if(!p||rec||conv||work||cnt)return;const x=e.clientX-p[0],y=e.clientY-p[1];p=null;if(id==='grab'){if(y>20)sheet(false)}else if(Math.abs(x)>14){swiped=Date.now();set('mode',x<0?'video':'photo')}})}
@@ -42,11 +43,11 @@ $('grab').onclick=()=>sheet(false);$('fx').onclick=()=>sheet(true);
 $('on').onclick=()=>$('shot').onclick();
 $('back').onclick=()=>{if(conv)conv.off=true;else{if(work)busy=work=false;leave()}};
 let autoFc=false;
-$('flip').onclick=async()=>{front=!front;stream?.getTracks().forEach(t=>t.stop());await live();if(src.k!=='live')return;
+$('flip').onclick=async()=>{front=!front;ZOOM=1;stream?.getTracks().forEach(t=>t.stop());await live();if(src.k!=='live')return;
   if(front&&S.kind!=='fc'){autoFc=true;set('kind','fc');say('셀카라서 인물 효과로 바꿨어요',2500)}else if(!front&&autoFc&&S.kind==='fc'){autoFc=false;set('kind',S.land)}};
 $('pick').onclick=()=>$('fAny').click();
 for(const i of['fAny','fPho','fVid'])$(i).onchange=e=>{load(e.target.files[0]);e.target.value=''};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return stop();awake(want);if(src.k==='live'&&!made)cam.play().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return stop();awake(want);if(src.k==='live'&&!made){if(camLost())live();else cam.play().catch(()=>{})}});
 // 컴퓨터 단축키: 스페이스 촬영, F 앞뒤 전환, E 효과, T 타이머, Esc 닫기. 화면에 보이는 버튼만 눌림
 document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const a=document.activeElement;if(a?.matches('input:not([type=range])')||e.code==='Space'&&a?.matches('button:focus-visible'))return;
   const hit=i=>{const b=$(i);if(b.offsetParent&&getComputedStyle(b).visibility!=='hidden'){e.preventDefault();b.click()}};
@@ -95,8 +96,14 @@ for(const i of['sets','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')
   pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
 function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
 $('star').onclick=()=>set('star',!S.star);
+// 랜덤: 효과와 색만 바꾸고 별, 세밀도, 노출은 그대로 둠. 직접 쓰기는 글자를 적어야 해서 뺌
+$('rnd').onclick=()=>{const any=q=>{const a=[...document.querySelectorAll(q)].filter(b=>!b.hidden&&b.dataset.v!=='set:own'&&b.getAttribute('aria-pressed')!=='true');return a[Math.floor(Math.random()*a.length)].dataset.v.split(':')};
+  autoFc=false;pickTile(...any('#sets .tile'));pickTile(...any('#cols .tile'));seek();say(nameNow()+' · '+COLS[S.kind==='fc'?S.colF:S.col].n,1400)};
+// 원본 비교: 누르고 있는 동안만 원본을 보여 줌
+{const b=$('cmp'),o=$('orig'),peek=on=>{if(on&&src.k==='image'){const k=Math.min(1,1920/Math.max(src.w,src.h));o.width=Math.round(src.w*k);o.height=Math.round(src.h*k);o.getContext('2d').drawImage(src.el,0,0,o.width,o.height)}o.hidden=!on;b.classList.toggle('active',on)};
+  b.onpointerdown=e=>{try{b.setPointerCapture(e.pointerId)}catch{}peek(true)};b.onpointerup=b.onpointercancel=()=>peek(false);b.oncontextmenu=e=>e.preventDefault()}
 for(const[k,[,a,z]]of Object.entries(PAR)){const e=$(k);e.min=a;e.max=z;e.value=S[k];e.oninput=()=>{let v=+e.value;if(k==='ev'&&Math.abs(v)<6)v=0;set(k,v)}}
-const BASE={det:80,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
+const BASE={det:80,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);ZOOM=1;set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
 // 목록이 옆으로 더 있으면 끝을 흐리게
 const more=()=>document.querySelectorAll('.strip').forEach(e=>e.classList.toggle('more',e.scrollLeft+e.clientWidth<e.scrollWidth-8));document.querySelectorAll('.strip').forEach(e=>e.addEventListener('scroll',more,{passive:true}));
 $('mode').onclick=e=>{const b=e.target.closest('button');if(b&&Date.now()-swiped>400)set('mode',b.dataset.m)};
