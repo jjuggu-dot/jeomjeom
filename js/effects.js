@@ -6,7 +6,7 @@ const SETS={basic:{n:'기본',c:' .:-=+*#%@',a:.6},fine:{n:'촘촘',c:" .'`^,:;I
 const PATS={check:{n:'픽셀'},bayer:{n:'레트로'}};
 // 색 묶음: 레트로 / 무드 / 원본. k는 포인트 색
 const COLS={auto:{n:'달빛',b:'#10152e',i:'#e4ecff',k:'#ffb3cf'},mono:{n:'흑백',b:'#0d0d0d',i:'#f6f6f6'},night:{n:'밤하늘',b:'#222a3d',i:'#eef2e1'},mint:{n:'민트',b:'#07181f',i:'#dff7d0'},
-  cherry:{n:'체리',b:'#4a0a1c',i:'#fff1ea',k:'#c8b8e8'},cobalt:{n:'코발트',b:'#1a35c9',i:'#f2f4ff',k:'#9fc3ff'},rain:{n:'비',b:'#2b2833',i:'#dde7f0',p:['#2b2833','#467a98','#dde7f0'],k:'#8fb4cc'},color:{n:'컬러',b:'#000000',i:'#ffffff'}};
+  cherry:{n:'체리',b:'#4a0a1c',i:'#fff1ea',k:'#c8b8e8'},cobalt:{n:'코발트',b:'#1a35c9',i:'#f2f4ff',k:'#9fc3ff'},rain:{n:'비 오는 밤',b:'#2b2833',i:'#ffc0b0',p:['#2b2833','#333d5a','#467a98','#f07f92','#ffc0b0'],g:1.35,k:'#f07f92'},color:{n:'컬러',b:'#000000',i:'#ffffff'}};
 const FACES={glow:{n:'밤빛'},soft:{n:'뽀얀'}};
 let S={kind:'px',land:'px',face:'glow',colF:'auto',ev:0,hue:0,timer:0,ratio:'full',pat:'check',star:true,set:'basic',col:'night',det:80,con:115,own:'사랑해',mode:'photo'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ascii-cam')||'{}'))}catch{}
