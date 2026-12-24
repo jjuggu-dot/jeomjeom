@@ -8,7 +8,7 @@ button,input{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;min-width:44px;min-height:44px;touch-action:manipulation}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
 svg{display:block;fill:currentColor;shape-rendering:crispEdges}
-.pop{background:#000;border:2px solid #fff;border-radius:14px}
+.pop{background:rgb(8 10 14/.76);border:2px solid rgb(255 255 255/.9);border-radius:14px;box-shadow:0 8px 24px rgb(0 0 0/.24);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ---------- 카메라 화면, 위쪽 버튼, 안내 ---------- */
@@ -17,9 +17,17 @@ svg{display:block;fill:currentColor;shape-rendering:crispEdges}
 #view{object-position:50% 32%}#view.fill{object-fit:cover;object-position:50% 50%}
 #out>*{transition:object-position .2s}.open #out>*,.open #view:not(.fill){object-position:50% 14%}
 #out>*{-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#grid,#level{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .2s}
+#grid::before,#grid::after{content:"";position:absolute;border:0 solid rgb(255 255 255/.85);box-shadow:0 0 0 1px rgb(0 0 0/.35),inset 0 0 0 1px rgb(0 0 0/.35)}
+#grid::before{top:0;bottom:0;left:33.33%;right:33.33%;border-width:0 1px}#grid::after{left:0;right:0;top:33.33%;bottom:33.33%;border-width:1px 0}
+#grid.on{opacity:.8}#level.on{opacity:1}
+#level i,#level b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff}#level.steady i,#level.steady b{background:#9ee493}
+#level i{width:min(60%,260px);height:2px;box-shadow:0 0 0 1px rgb(0 0 0/.5)}#level b{width:8px;height:8px;box-shadow:0 0 0 2px #000}
 #top{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;gap:8px;align-items:center;pointer-events:none}
 #top button{pointer-events:auto;height:46px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:8px}
 #top u{flex:1}
+@media(hover:hover){#top button:hover:not([aria-pressed=true]){background:rgb(60 62 68/.85)}}#top button:active{transform:scale(.96)}
+#top button[aria-pressed=true]{background:#fff;color:#000}
 #rec{background:#e0202b;border-radius:8px;padding:5px 12px;font-variant-numeric:tabular-nums}
 #note{position:fixed;top:calc(66px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);margin:0;width:max-content;max-width:calc(100% - 24px);padding:7px 12px;text-align:center;word-break:keep-all;text-wrap:balance;pointer-events:none;z-index:3;border-radius:10px}
 #hud{position:fixed;z-index:3;pointer-events:none;display:flex;align-items:center;gap:12px;background:rgb(12 12 16/.72);border-radius:14px;padding:12px 14px}
