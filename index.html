@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>점점</title>
+<meta name="claude:search" content="Full-screen pixel art camera web app. Point a phone or laptop camera, or pick a photo or video that converts at once into 1-bit dithered pixel art or ASCII characters, with separate effects for scenery and for people. Effects slide up over the live picture; drag the picture up or down for exposure and sideways for contrast; has detail, stars and a self-timer, and keeps PNG or MP4. Black interface with white pixel icons. Also: 아스키아트 카메라, 도트 카메라, 점점.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="점점">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main id="scr"><canvas id="view" role="img" aria-label="변환된 화면"></canvas><div id="out" hidden></div></main>
+<div id="top"><button id="fit" class="pop"></button><button id="tim" class="pop"><span data-i="clock"></span><span id="timT" hidden></span></button><u></u><div id="rec" hidden>0:00</div><u></u><button id="snd" class="pop" aria-label="소리 켜고 끄기" hidden></button><button id="copy" class="pop" aria-label="글자 복사" data-i="copy" hidden></button><button id="txt" class="pop" aria-label="txt로 저장" data-i="txt" hidden></button></div>
+<p id="note" class="pop" role="status" hidden></p><div id="hud" aria-hidden="true" hidden><span id="hudT"></span><b><i></i></b></div><div id="cnt" aria-live="assertive" hidden></div>
+<div id="hi"><p id="hint" class="pop" hidden></p><button class="big" id="on"><span data-i="cam"></span><span id="onT">카메라 켜기</span></button></div>
+<div id="wait" class="pop" role="status" hidden><div>변환하는 중</div><div id="pt">0%</div><div id="pg"><i></i></div></div>
+<nav id="dock" aria-label="촬영과 필터">
+<section id="sheet" class="off" aria-label="필터"><button id="grab" aria-label="필터 닫기"></button>
+<div id="top2"><div id="cat" role="group" aria-label="무엇을 찍나요"><button data-c="land">풍경·사물</button><button data-c="face">인물</button></div><button id="star" role="switch"><span data-i="star"></span>별</button></div>
+<div id="ownRow" hidden><input id="own" maxlength="60" placeholder="쓰고 싶은 글자나 이름" aria-label="직접 쓰는 글자" autocomplete="off"></div>
+<div class="strip" id="sets" role="group" aria-label="효과"></div><div class="strip" id="faces" role="group" aria-label="인물 효과" hidden></div>
+<div class="strip" id="cols" role="group" aria-label="색"></div>
+<button id="reset">초기화</button>
+</section>
+<div id="coach" hidden>여기서 효과를 바꿔요</div>
+<div id="bar"><div id="adj"><span data-i="d1"></span><input type="range" id="det" aria-label="세밀도"><span data-i="d2"></span></div>
+<div id="r1"><button id="shot"></button><button id="flip" class="app pop" aria-label="앞뒤 카메라 전환" data-i="flip"></button></div>
+<div id="r2"><button id="pick" class="app pop" aria-label="앨범에서 고르기" data-i="pic"></button><button id="back" class="app pop" aria-label="닫기" data-i="x"></button><div id="mode" role="group" aria-label="촬영 방식"><div><button data-m="video">비디오</button><button data-m="photo">사진</button></div></div><button id="save" class="big"><span data-i="save"></span><span id="saveT">저장</span></button><button id="fx" class="app pop" aria-label="효과 열기" data-i="fx"></button></div></div></nav>
+<input type="file" id="fAny" accept="image/*,video/*" hidden><input type="file" id="fPho" accept="image/*" capture="environment" hidden><input type="file" id="fVid" accept="video/*" capture="environment" hidden>
+<script src="js/face.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/video.js"></script>
+<script src="js/main.js"></script>
+</body></html>
