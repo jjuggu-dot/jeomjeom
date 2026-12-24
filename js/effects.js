@@ -229,7 +229,7 @@ function personGrid(w,h){if(!mask)return null;const{w:mw,h:mh,m}=mask,o=new Floa
 function away(P,w,W,H){const D=new Float32Array(W*H);for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++)D[i]=P[(y*4+2)*w+x*4+2]>.5?0:1e4;
   for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){let d=D[i];if(x)d=Math.min(d,D[i-1]+4);if(y){d=Math.min(d,D[i-W]+4);if(x)d=Math.min(d,D[i-W-1]+5.6);if(x<W-1)d=Math.min(d,D[i-W+1]+5.6)}D[i]=d}
   for(let y=H-1,i=W*H-1;y>=0;y--)for(let x=W-1;x>=0;x--,i--){let d=D[i];if(x<W-1)d=Math.min(d,D[i+1]+4);if(y<H-1){d=Math.min(d,D[i+W]+4);if(x<W-1)d=Math.min(d,D[i+W+1]+5.6);if(x)d=Math.min(d,D[i+W-1]+5.6)}D[i]=d}return D}
-// ---------- 인물용: 사람은 곱게, 사람 윤곽 바깥은 멀어질수록 어둡고 굵게 ----------
+// ---------- 인물용: 사람은 곱게, 윤곽 바깥은 멀어질수록 서서히 어둡게. 윤곽에서는 안팎의 색과 밝기가 같음 ----------
 let classify=null,faces=[],nth=0,faceFix=null;
 try{if(window.pico&&window.FACE_DATA)classify=pico.unpack_cascade(Int8Array.from(atob(window.FACE_DATA),c=>c.charCodeAt(0)))}catch(e){console.warn(e)}
 const fdc=mk(2,2),fdx=fdc.getContext('2d',{willReadFrequently:true});
@@ -266,16 +266,16 @@ function renderGlow(cv,src,sw,sh,mir,area,snap){
   const [dk,lt]=[col.b,col.i].sort((a,b)=>lumOf(a)-lumOf(b)),ink=rgbOf(auto?tint('#10152e',1):rgb?'#10131f':dk),ice=rgbOf(auto?tint('#e4ecff',1):lt),ro=rgbOf(col.k||lt),I=(255<<24|ink[2]<<16|ink[1]<<8|ink[0])>>>0,lv=new Uint8Array(N);
   const W4=w>>2,H4=h>>2,D=new Float32Array(W4*H4),A=P&&away(P,w,W4,H4),far=O.reduce((m,o)=>m+o.a,0)/O.length*1.15,some=faces.length||faceFix;for(let y=0;y<H4;y++)for(let x=0;x<W4;x++)D[y*W4+x]=some?dist(O,x*4+2,y*4+2):9;
   for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
-    const X=x>>1,Y=y>>1,c=Math.min(H4-1,y>>2)*W4+Math.min(W4-1,x>>2),e=D[c],q=P&&P[i]<.5?A[c]/far:-1,face=1-smooth(.8,1.3,e),big=q>=0,j=big?Math.min(N-1,(Y*2)*w+X*2):i;
-    const t=T[j]*(big?.92:.97+.09*face)+B[j]/255*.16-(big?.27+.17*smooth(0,2.4,q):.1+.05*face),on=t>(big?B8[(Y&7)*8+(X&7)]:B8[(y&7)*8+(x&7)]);
+    const c=Math.min(H4-1,y>>2)*W4+Math.min(W4-1,x>>2),e=D[c],q=P&&P[i]<.5?A[c]/far:0,face=1-smooth(.8,1.3,e);
+    const t=T[i]*(.97+.09*face)+B[i]/255*.16-.1-.05*face-.36*smooth(0,3.4,q),on=t>B8[(y&7)*8+(x&7)];
     if(!on){o[i]=I;continue}lv[i]=1;const p=i*4;
     if(rgb)keepHue(d,p,raw[i],Math.min(1,raw[i]/255*1.25+.06));
-    if(!rgb){const k=(big?.3+smooth(0,2,q)*.3:0)+(e<1?Math.max(0,.24-Math.abs(e-.62))*.9:0);d[p]=ice[0]+(ro[0]-ice[0])*k;d[p+1]=ice[1]+(ro[1]-ice[1])*k;d[p+2]=ice[2]+(ro[2]-ice[2])*k}
+    if(!rgb){const k=smooth(.3,3.6,q)*.4+(e<1?Math.max(0,.24-Math.abs(e-.62))*.9:0);d[p]=ice[0]+(ro[0]-ice[0])*k;d[p+1]=ice[1]+(ro[1]-ice[1])*k;d[p+2]=ice[2]+(ro[2]-ice[2])*k}
   }
   if(S.star){sky(raw,w,h,snap);const C=(255<<24|ice[2]<<16|ice[1]<<8|ice[0])>>>0;starsPerson(T,raw,w,h,O,hair,i=>{lv[i]=0;o[i]=I},i=>{lv[i]=1;o[i]=C},snap)}
   sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}
   const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,w*z,h*z);
-  if(A){if(glc.width!==W4||glc.height!==H4){glc.width=W4;glc.height=H4}const g=glc.getContext('2d'),m=g.createImageData(W4,H4),k=m.data;for(let i=0,p=0;i<A.length;i++,p+=4){k[p]=ice[0];k[p+1]=ice[1];k[p+2]=ice[2];k[p+3]=26*(1-smooth(0,.7,A[i]/far))}
+  if(A){if(glc.width!==W4||glc.height!==H4){glc.width=W4;glc.height=H4}const g=glc.getContext('2d'),m=g.createImageData(W4,H4),k=m.data;for(let i=0,p=0;i<A.length;i++,p+=4){k[p]=ice[0];k[p+1]=ice[1];k[p+2]=ice[2];k[p+3]=26*(1-smooth(0,1.6,A[i]/far))}
     g.putImageData(m,0,0);x.imageSmoothingEnabled=true;x.globalCompositeOperation='screen';x.drawImage(glc,0,0,w*z,h*z);x.globalCompositeOperation='source-over'}   // 사람 윤곽을 따라 번지는 은은한 빛
   return braille(lv,w,h,1);
 }
