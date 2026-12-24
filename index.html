@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css">
 </head><body>
 <main id="scr"><canvas id="view" role="img" aria-label="변환된 화면"></canvas><div id="out" hidden></div><canvas id="orig" aria-hidden="true" hidden></canvas><div id="flash" aria-hidden="true"></div><div id="grid" aria-hidden="true"></div><div id="level" aria-hidden="true"><i></i><b></b></div></main>
-<div id="top"><button id="fit" class="pop"><span data-i="fit"></span><span id="fitT" hidden></span></button><button id="gridBtn" class="pop" aria-label="구도 가이드" data-i="grid"></button><button id="levelBtn" class="pop" aria-label="수평계" data-i="level"></button><button id="tim" class="pop"><span data-i="clock"></span><span id="timT" hidden></span></button><u></u><div id="rec" hidden>0:00</div><u></u><button id="cmp" class="pop" aria-label="누르고 있으면 원본 보기" data-i="eye" hidden></button><button id="snd" class="pop" aria-label="소리 켜고 끄기" hidden></button><button id="copy" class="pop" aria-label="글자 복사" data-i="copy" hidden></button><button id="txt" class="pop" aria-label="txt로 저장" data-i="txt" hidden></button></div>
+<div id="top"><button id="fit" class="pop"><span data-i="fit"></span><span id="fitT" hidden></span></button><button id="gridBtn" class="pop" aria-label="구도 가이드" data-i="grid"></button><button id="levelBtn" class="pop" aria-label="수평계" data-i="level"></button><button id="tim" class="pop"><span data-i="clock"></span><span id="timT" hidden></span></button><button id="mixBtn" class="pop" aria-label="배치 섞기" data-i="dice" hidden></button><u></u><div id="rec" hidden>0:00</div><u></u><button id="cmp" class="pop" aria-label="누르고 있으면 원본 보기" data-i="eye" hidden></button><button id="snd" class="pop" aria-label="소리 켜고 끄기" hidden></button><button id="copy" class="pop" aria-label="글자 복사" data-i="copy" hidden></button><button id="txt" class="pop" aria-label="txt로 저장" data-i="txt" hidden></button></div>
 <p id="note" class="pop" role="status" hidden></p><div id="hud" aria-hidden="true" hidden><span id="hudT"></span><b><i></i></b></div><div id="cnt" aria-live="assertive" hidden></div>
 <div id="hi"><p id="hint" class="pop" hidden></p><button class="big" id="on"><span data-i="cam"></span><span id="onT">카메라 켜기</span></button></div>
 <div id="wait" class="pop" role="status" hidden><div>변환하는 중</div><div id="pt">0%</div><div id="pg"><i></i></div></div>
@@ -28,12 +28,13 @@
 </section>
 <div id="coach" hidden>여기서 효과를 바꿔요</div>
 <div id="bar"><div id="adj"><span data-i="d1"></span><input type="range" id="det" aria-label="세밀도"><span data-i="d2"></span></div>
-<div id="r1"><button id="shot"></button><button id="flip" class="app pop" aria-label="앞뒤 카메라 전환" data-i="flip"></button></div>
-<div id="r2"><button id="pick" class="app pop" aria-label="앨범에서 고르기" data-i="pic"></button><button id="back" class="app pop" aria-label="닫기" data-i="x"></button><div id="mode" role="group" aria-label="촬영 방식"><button data-m="photo">카메라</button><button data-m="video">비디오</button></div><button id="save" class="big"><span data-i="save"></span><span id="saveT">저장</span></button><button id="fx" class="app pop" aria-label="효과 열기" data-i="fx"></button></div></div></nav>
+<div id="r1"><button id="undo" class="app pop" aria-label="마지막 사진 빼기" data-i="undo" hidden></button><button id="shot"></button><button id="flip" class="app pop" aria-label="앞뒤 카메라 전환" data-i="flip"></button></div>
+<div id="r2"><button id="pick" class="app pop" aria-label="앨범에서 고르기" data-i="pic"></button><button id="back" class="app pop" aria-label="닫기" data-i="x"></button><div id="mode" role="group" aria-label="촬영 방식"><button data-m="photo">카메라</button><button data-m="video">비디오</button><button data-m="pile">겹쳐</button></div><button id="save" class="big"><span data-i="save"></span><span id="saveT">저장</span></button><button id="fx" class="app pop" aria-label="효과 열기" data-i="fx"></button><button id="pdone" class="app pop" aria-label="완성하기" data-i="done" hidden></button></div></div></nav>
 <input type="file" id="fAny" accept="image/*,video/*" hidden><input type="file" id="fPho" accept="image/*" capture="environment" hidden><input type="file" id="fVid" accept="video/*" capture="environment" hidden>
 <script src="js/face.js"></script>
 <script src="js/mask.js"></script>
 <script src="js/effects.js"></script>
+<script src="js/looks.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/video.js"></script>
 <script src="js/main.js"></script>
