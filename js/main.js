@@ -87,8 +87,8 @@ function set(k,v){S[k]=v;keep();if(k==='mode'){if(v==='pile'){open=false;if(src.
 // 타일 그림은 실제 변환 엔진으로 그림
 const ball=mk(112,112);{const x=ball.getContext('2d');let g=x.createLinearGradient(0,0,0,112);g.addColorStop(0,'#111');g.addColorStop(1,'#777');x.fillStyle=g;x.fillRect(0,0,112,112);g=x.createRadialGradient(42,36,4,56,56,46);g.addColorStop(0,'#fff');g.addColorStop(.45,'#e8b070');g.addColorStop(1,'#401828');x.fillStyle=g;x.beginPath();x.arc(56,56,42,0,7);x.fill()}
 function tile(box,v,name,o,pic=ball){
-  const b=document.createElement('button'),c=mk(2,2),l=document.createElement('span'),keepS=S,a=lo,z=hi;b.className='tile';b.dataset.v=v;l.textContent=name;b.append(c,l);$(box).append(b);
-  S={...S,con:115,star:false,ev:0,hue:0,...o};if(o.col)S.colF=o.col;faceFix=[{x:.5,y:.5,s:.52}];render(c,pic,112,112,false,112*112,true);faceFix=null;faces=[];S=keepS;lo=a;hi=z;return c}
+  const b=document.createElement('button'),c=mk(2,2),l=document.createElement('span'),keepS=S,keepL=LK,keepF=faces,a=lo,z=hi;LK={seed:7,t:0};b.className='tile';b.dataset.v=v;l.textContent=name;b.append(c,l);$(box).append(b);
+  S={...S,con:115,star:false,ev:0,hue:0,...o};if(o.col)S.colF=o.col;faceFix=[{x:.5,y:.5,s:.52}];render(c,pic,112,112,false,112*112,true);faceFix=null;faces=keepF;S=keepS;LK=keepL;lo=a;hi=z;return c}
 for(const[k,v]of Object.entries(PATS))tile('sets','pat:'+k,v.n,{kind:'px',pat:k,col:'mono',det:14});
 // 인물 타일용 얼굴 그림
 const head=mk(112,112);{const x=head.getContext('2d'),E=(c,a,b,r,s)=>{x.fillStyle=c;x.beginPath();x.ellipse(a,b,r,s,0,0,7);x.fill()};x.fillStyle='#b9c4d6';x.fillRect(0,0,112,112);
@@ -97,17 +97,19 @@ const head=mk(112,112);{const x=head.getContext('2d'),E=(c,a,b,r,s)=>{x.fillStyl
   E('#20100e',46,58,4,5);E('#20100e',67,58,4,5);E('#a8423e',57,76,8,3)}
 // 사진 느낌 효과의 타일에는 꽃 그림
 const bloom=mk(112,112);{const x=bloom.getContext('2d');x.fillStyle='#14181c';x.fillRect(0,0,112,112);x.strokeStyle='#5f8a5a';x.lineWidth=5;x.beginPath();x.moveTo(56,56);x.quadraticCurveTo(62,88,52,112);x.stroke();for(let i=0;i<7;i++){x.save();x.translate(56,50);x.rotate(i*Math.PI*2/7);const g=x.createLinearGradient(0,0,0,-42);g.addColorStop(0,'#d8567c');g.addColorStop(1,'#ffd3dc');x.fillStyle=g;x.beginPath();x.ellipse(0,-24,12,20,0,0,7);x.fill();x.restore()}x.fillStyle='#ffc94d';x.beginPath();x.arc(56,50,9,0,7);x.fill()}
-for(const[k,v]of Object.entries(LOOKS))tile('sets','look:'+k,v.n,{kind:'lk',look:k,mode:'photo'},bloom);
+for(const[k,v]of Object.entries(LOOKS))tile('sets','look:'+k,v.n,{kind:'lk',look:k,glass:'frost',glitch:'break',blur:'spin',cyan:'print',det:80,mode:'photo'},bloom);
+// 종류 타일은 그 효과를 처음 고를 때 만듦. 켤 때 한꺼번에 만들면 시작이 느려짐
+const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;for(const[k,v]of Object.entries(SUBS[look]))tile('kinds',look+':'+k,v.n,{kind:'lk',look,[look]:k,det:80,mode:'photo'},bloom)}
 for(const[k,v]of Object.entries(SETS))tile('sets','set:'+k,v.n,{kind:'tx',set:k,col:'mono',det:k==='han'?14:10,own:S.own});
 for(const[k,v]of Object.entries(FACES))tile('sets','face:'+k,v.n,{kind:'fc',face:k,col:'auto',det:k==='glow'?14:23.4},head);   // 인물 효과는 맨 끝에
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
-for(const i of['sets','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');if(k!=='col')autoFc=false;
+for(const i of['sets','kinds','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');if(k!=='col')autoFc=false;
   pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
-function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='look'){if(S.kind==='lk'&&S.look===v){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}S.kind=S.land='lk'}if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
+function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='look'){if(S.kind==='lk'&&S.look===v&&v!=='glass'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}S.kind=S.land='lk'}if(SUBS[k]&&k!=='glass'&&S[k]===v){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
 $('star').onclick=()=>set('star',!S.star);
 // 랜덤: 효과와 색만 바꾸고 별, 세밀도, 노출은 그대로 둠. 직접 쓰기는 글자를 적어야 해서 뺌
 $('rnd').onclick=()=>{const any=q=>{const a=[...document.querySelectorAll(q)].filter(b=>!b.hidden&&b.dataset.v!=='set:own'&&b.getAttribute('aria-pressed')!=='true');return a[Math.floor(Math.random()*a.length)].dataset.v.split(':')};
-  autoFc=false;LK.seed=newSeed();LK.src=null;pickTile(...any('#sets .tile'));if(S.kind!=='lk')pickTile(...any('#cols .tile'));seek();say(nameNow()+(S.kind==='lk'?'':' · '+COLS[S.kind==='fc'?S.colF:S.col].n),1400)};
+  autoFc=false;LK.seed=newSeed();LK.src=null;pickTile(...any('#sets .tile'));if(S.kind!=='lk')pickTile(...any('#cols .tile'));else if(SUBS[S.look])pickTile(...any('#kinds .tile'));seek();say(nameNow()+(S.kind==='lk'?'':' · '+COLS[S.kind==='fc'?S.colF:S.col].n),1400)};
 // 원본 비교: 누르고 있는 동안만 원본을 보여 줌
 {const b=$('cmp'),o=$('orig'),peek=on=>{if(on&&src.k==='image'){const k=Math.min(1,1920/Math.max(src.w,src.h));o.width=Math.round(src.w*k);o.height=Math.round(src.h*k);o.getContext('2d').drawImage(src.el,0,0,o.width,o.height)}o.hidden=!on;b.classList.toggle('active',on)};
   b.onpointerdown=e=>{try{b.setPointerCapture(e.pointerId)}catch{}peek(true)};b.onpointerup=b.onpointercancel=()=>peek(false);b.oncontextmenu=e=>e.preventDefault()}

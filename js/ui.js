@@ -45,7 +45,7 @@ let src={k:'demo'},stream=null,front=false,noCam=false,rec=null,txt=null,busy=fa
 const cam=Object.assign(document.createElement('video'),{muted:true,playsInline:true});cam.setAttribute('playsinline','');
 const say=(t,ms)=>{clearTimeout(tip);$('note').textContent=t;$('note').hidden=!t;if(t)tip=setTimeout(()=>say(''),ms||6000)};
 const prog=f=>{$('pt').textContent=Math.round(f*100)+'%';$('pg').firstElementChild.style.width=f*100+'%'};
-const nameNow=()=>src.pile||S.mode==='pile'&&src.k==='live'?'겹쳐 찍기':S.kind==='fc'?FACES[S.face].n:S.kind==='lk'?LOOKS[S.look].n:S.kind==='tx'?SETS[S.set].n:PATS[S.pat].n;
+const nameNow=()=>src.pile||S.mode==='pile'&&src.k==='live'?'겹쳐 찍기':S.kind==='fc'?FACES[S.face].n:S.kind==='lk'?LOOKS[S.look].n+(SUBS[S.look]?' · '+SUBS[S.look][S[S.look]].n:''):S.kind==='tx'?SETS[S.set].n:PATS[S.pat].n;
 const PAR={det:['세밀도',30,180]};
 // 녹화하고 변환하는 동안에는 화면이 저절로 꺼지지 않게 함
 let lock=null,asking=false,want=false;
@@ -62,7 +62,7 @@ function ui(){
   const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',pile=st!=='home'&&(!!src.pile||S.mode==='pile'&&src.k==='live'),edit=(shoot||st==='done')&&!pile,lk=S.kind==='lk';
   on('hi',st==='home'&&!open);on('wait',st==='conv');on('out',st==='done'&&!stale);$('view').style.visibility=st==='done'&&!stale?'hidden':'';on('rec',st==='rec');
   $('view').classList.toggle('fill',S.ratio==='full'&&(src.k==='demo'||src.k==='live'));
-  on('flip',st==='live'&&src.k==='live');on('tim',shoot);on('mixBtn',pile&&(shoot||st==='done')&&PILE.shots.length>0);on('undo',pile&&st==='live'&&PILE.shots.length>0);on('pdone',pile&&st==='live'&&PILE.shots.length>0);on('star',!lk);on('cols',!lk);$('fAny').multiple=S.mode==='pile';for(const k of['grid','level']){on(k+'Btn',shoot);$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image'&&!src.pile);if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
+  on('flip',st==='live'&&src.k==='live');on('tim',shoot);on('mixBtn',pile&&(shoot||st==='done')&&PILE.shots.length>0);on('undo',pile&&st==='live'&&PILE.shots.length>0);on('pdone',pile&&st==='live'&&PILE.shots.length>0);on('star',!lk);on('cols',!lk);on('kinds',lk&&!!SUBS[S.look]);if(lk&&SUBS[S.look])kindTiles(S.look);$('fAny').multiple=S.mode==='pile';for(const k of['grid','level']){on(k+'Btn',shoot);$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('fit',shoot);on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image'&&!src.pile);if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
   on('r1',st!=='done'&&st!=='conv');on('save',st==='done');on('mode',st!=='done'&&st!=='conv');on('fx',edit);for(const i of['copy','txt'])on(i,st==='done'&&made.ext==='png'&&!!made.text.trim());$('saveT').textContent=stale?'다시 변환':'저장';
   $('r2').style.visibility=st==='rec'||st==='count'?'hidden':'';$('adj').style.visibility=edit?'':'hidden';if(!shoot||open)$('coach').hidden=true;
   document.body.classList.toggle('open',open&&edit);$('sheet').classList.toggle('off',!open||!edit);on('bar',!(open&&edit));
@@ -71,7 +71,7 @@ function ui(){
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   $('star').setAttribute('aria-checked',S.star);document.querySelectorAll('#cols .tile').forEach(b=>{const k=b.dataset.v.slice(4);b.hidden=face?k==='cherry'||k==='cobalt':k==='auto'});
   on('ownRow',S.kind==='tx'&&S.set==='own');
-  document.querySelectorAll('.tile').forEach(b=>{const[k,v]=b.dataset.v.split(':');b.setAttribute('aria-pressed',k==='col'?(face?S.colF:S.col)===v:S.kind===(k==='pat'?'px':k==='face'?'fc':k==='look'?'lk':'tx')&&S[k]===v)});
+  document.querySelectorAll('.tile').forEach(b=>{const[k,v]=b.dataset.v.split(':');b.setAttribute('aria-pressed',k==='col'?(face?S.colF:S.col)===v:S.kind===(k==='pat'?'px':k==='face'?'fc':k==='look'||SUBS[k]?'lk':'tx')&&S[k]===v);if(SUBS[k])b.hidden=k!==S.look});
   for(const[k,[,a,z]]of Object.entries(PAR)){$(k).value=S[k];$(k).style.setProperty('--p',(S[k]-a)/(z-a)*100+'%')}
   $('reset').disabled=S.det===80&&S.ev===0&&S.con===115&&ZOOM===1;requestAnimationFrame(()=>more());
   $('onT').textContent=noCam?(S.mode==='video'?'영상 찍기':'사진 찍기'):'카메라 켜기';
