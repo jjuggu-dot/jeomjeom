@@ -41,11 +41,13 @@ function atlas(cw,ch,set,col){
   for(let v=0;v<256;v++){let best=0,d=9;cs.forEach((g,k)=>{const e=Math.abs((cov[k]-low)/(top-low||1)-v/255);if(e<d){d=e;best=k}});lut[v]=best}
   const r={cs,px,lut}; if(atlases.size>12)atlases.clear(); atlases.set(key,r); return r;
 }
-const big=mk(2,2),sm=mk(2,2),bx=big.getContext('2d'),sx=sm.getContext('2d',{willReadFrequently:true});
+const big=mk(2,2),mid=mk(2,2),sm=mk(2,2),bx=big.getContext('2d'),mdx=mid.getContext('2d'),sx=sm.getContext('2d',{willReadFrequently:true});
 let lo=0,hi=255,buf=null;
 function activeSet(){const s=SETS[S.set]; if(S.set!=='own')return s;
   const t=[...S.own].filter(g=>g.trim()).join('')||'@', w=wide(t); return {c:(w?'　':' ')+t,a:w?1:.6}}
-const integ=(L,w,h)=>{const I=new Uint32Array((w+1)*(h+1));for(let y=0,i=0;y<h;y++){let s=0;for(let x=0;x<w;x++,i++){s+=L[i];I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s}}return I};
+// 크기가 같으면 지난 프레임의 메모리를 다시 씀. 매번 새로 만들면 아이폰이 치우느라 화면이 끊김
+const pool={},keepBuf=(k,C,w,h)=>{let b=pool[k];if(!b||b.w!==w||b.h!==h){b=pool[k]=new C(w*h);b.w=w;b.h=h}return b};
+const integ=(L,w,h,k='I')=>{const I=keepBuf(k,Uint32Array,w+1,h+1);for(let y=0,i=0;y<h;y++){let s=0;for(let x=0;x<w;x++,i++){s+=L[i];I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s}}return I};
 // 주변보다 밝은지 어두운지를 강조해서, 밋밋하거나 역광인 사진도 형태가 살아나게 함
 function local(L,w,h,k){
   const I=integ(L,w,h),R=Math.max(3,w>>3),W=w+1,o=new Uint8ClampedArray(L.length);
@@ -82,7 +84,8 @@ function sample(src,cols,rows,mir){
   if(big.width!==cols*3||big.height!==rows*3){big.width=cols*3;big.height=rows*3}
   if(sm.width!==cols||sm.height!==rows){sm.width=cols;sm.height=rows}
   bx.setTransform(mir?-1:1,0,0,1,mir?big.width:0,0);bx.fillStyle='#fff';bx.fillRect(0,0,big.width,big.height);
-  if(src.draw)src.draw(bx,0,0,big.width,big.height);else bx.drawImage(src,...crop(src,AR),0,0,big.width,big.height);sx.drawImage(big,0,0,cols,rows);
+  if(src.draw)src.draw(bx,0,0,big.width,big.height);else bx.drawImage(src,...crop(src,AR),0,0,big.width,big.height);
+  if(mid.width!==cols||mid.height!==rows){mid.width=cols;mid.height=rows}mdx.drawImage(big,0,0,cols,rows);sx.drawImage(mid,0,0);   // 큰 그림은 그래픽 칩에 두고 작게 줄인 것만 읽어 옴
   const im=sx.getImageData(0,0,cols,rows),d=im.data,L=new Uint8Array(cols*rows);
   for(let i=0,p=0;i<L.length;i++,p+=4)L[i]=(d[p]*77+d[p+1]*150+d[p+2]*29)>>8;
   if(S.hue&&colNow().id==='color'){const u=rgbOf(shift('#808080',S.hue,1)).map(v=>.62+v/255*.76);for(let p=0;p<d.length;p+=4){d[p]*=u[0];d[p+1]*=u[1];d[p+2]*=u[2]}}
@@ -91,7 +94,7 @@ function sample(src,cols,rows,mir){
 // 칸 수 계산: [가로 칸, 세로 칸, 칸 너비, 칸 높이]
 // 별은 무늬가 완전히 비어 있는 넓은 곳에만 뜸 (busy가 0인 칸). 별도 그 효과의 재료(픽셀, 글자)로 그림
 function stars(busy,w,h,put,ok,st=11){
-  const I=integ(busy,w,h),W=w+1,ox=Math.round(SKY.x*w),oy=Math.round(SKY.y*w);
+  const I=integ(busy,w,h,'S'),W=w+1,ox=Math.round(SKY.x*w),oy=Math.round(SKY.y*w);
   for(let gy=Math.floor(-oy/st)-1;gy<(h-oy)/st;gy++)for(let gx=Math.floor(-ox/st)-1;gx<(w-ox)/st;gx++){const q=Math.imul(gx*73856093^gy*19349663,2654435761)>>>0;if(q%5>2)continue;
     const x=gx*st+(q>>>4)%st+ox,y=gy*st+(q>>>9)%st+oy,t=(q>>>14)%9,R=t<1?6:t<3?4:3;if(x<R||y<R||x+R>=w||y+R>=h||y>h*.75)continue;
     if(I[(y+R+1)*W+x+R+1]-I[(y-R)*W+x+R+1]-I[(y+R+1)*W+x-R]+I[(y-R)*W+x-R]||ok&&!ok(x,y))continue;
@@ -169,7 +172,7 @@ function renderPx(cv,src,sw,sh,mir,area,snap){
   return braille(lv,w,h,rgb?1:(n+1)/2);
 }
 // ---------- 인물용: 피부는 맑게, 눈코입과 머리카락은 또렷하게 ----------
-function box(L,w,h,R){const I=integ(L,w,h),W=w+1,o=new Float32Array(L.length);
+function box(L,w,h,R,k){const I=integ(L,w,h),W=w+1,o=keepBuf(k,Float32Array,w,h);
   for(let y=0,i=0;y<h;y++){const a=Math.max(0,y-R),b=Math.min(h,y+R+1);for(let x=0;x<w;x++,i++){const c=Math.max(0,x-R),d=Math.min(w,x+R+1);o[i]=(I[b*W+d]-I[a*W+d]-I[b*W+c]+I[a*W+c])/((b-a)*(d-c))}}return o}
 const B8=(()=>{const m=(x,y,n)=>n<2?0:4*m(x%(n/2),y%(n/2),n/2)+[[0,2],[3,1]][y>=n/2?1:0][x>=n/2?1:0],o=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++)o.push((m(x,y,8)+.5)/64);return o})();
 // v(0~1)가 밝은 점이면 true
@@ -178,8 +181,8 @@ const FACE={
 let fg=1;
 function renderFc(cv,src,sw,sh,mir,area,snap){
   const col=colNow(),st=S.face,rgb=colNow().id==='color',[w,h,z]=grid(sw,sh,area),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h,pal=(col.p||[col.b,col.i].sort((a,b)=>lumOf(a)-lumOf(b))).map(u32),n=pal.length-1;
-  if(S.star)findPerson(src,mir,snap);const O=ovals(findFaces(src,mir,snap),w,h),hair=S.star?(faces.length?findHair(d,w,h,O):()=>false):null;
-  const f=flat(raw,w,h),b1=box(raw,w,h,1),b4=box(raw,w,h,Math.max(3,Math.round(w/60))),T=new Uint8Array(N),hist=new Uint32Array(256),skin=new Uint8Array(N);let cnt=0;
+  const O=ovals(people(src,mir,snap)[1],w,h),hair=S.star?(faces.length?findHair(d,w,h,O):()=>false):null;
+  const f=flat(raw,w,h),b1=box(raw,w,h,1,'b1'),b4=box(raw,w,h,Math.max(3,Math.round(w/60)),'b2'),T=new Uint8Array(N),hist=new Uint32Array(256),skin=new Uint8Array(N);let cnt=0;
   for(let i=0,p=0;i<N;i++,p+=4){T[i]=(f[i]+b1[i])/2;const R=d[p],G=d[p+1],B=d[p+2],cb=128-.169*R-.331*G+.5*B,cr=128+.5*R-.419*G-.081*B;if(cr>134&&cr<176&&cb>76&&cb<128&&raw[i]>40){skin[i]=1;hist[T[i]]++;cnt++}}
   const E=local(T,w,h,.16);levels(E,snap);
   const span=Math.max(50,hi-lo);let g=1;                          // 피부 밝기에 노출을 맞춤
@@ -205,26 +208,22 @@ const getSeg=()=>segJob??=(async()=>{const V=await import(MP+'/vision_bundle.mjs
   seg=await V.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:MPM,delegate:'CPU'},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false});
   if(S.kind==='fc'&&src.k==='image'&&!work)develop()})().catch(e=>{console.warn(e);setTimeout(()=>segJob=null,15000)});   // 사진을 먼저 보여 줬으면 윤곽을 넣어 다시 그림
 const sgc=mk(2,2),sgx=sgc.getContext('2d',{willReadFrequently:true});
-function mean(A,w,h,R){const W=w+1,I=new Float64Array(W*(h+1)),o=new Float32Array(A.length);for(let y=0,i=0;y<h;y++){let s=0;for(let x=0;x<w;x++,i++){s+=A[i];I[(y+1)*W+x+1]=I[y*W+x+1]+s}}
-  for(let y=0,i=0;y<h;y++){const a=Math.max(0,y-R),b=Math.min(h,y+R+1);for(let x=0;x<w;x++,i++){const c=Math.max(0,x-R),d=Math.min(w,x+R+1);o[i]=(I[b*W+d]-I[a*W+d]-I[b*W+c]+I[a*W+c])/((b-a)*(d-c))}}return o}
-// 윤곽을 원본 밝기의 경계에 맞춰 다듬음 (가이드 필터). 머리카락과 어깨선이 또렷해짐
-function guided(G,P,w,h,R,eps){const n=G.length,a=new Float32Array(n),b=new Float32Array(n),g=mean(G,w,h,R),p=mean(P,w,h,R),gp=mean(G.map((v,i)=>v*P[i]),w,h,R),gg=mean(G.map(v=>v*v),w,h,R);
-  for(let i=0;i<n;i++){a[i]=(gp[i]-g[i]*p[i])/(gg[i]-g[i]*g[i]+eps);b[i]=p[i]-a[i]*g[i]}const A=mean(a,w,h,R),B=mean(b,w,h,R);return P.map((v,i)=>smooth(.3,.7,A[i]*G[i]+B[i]))}
 function findPerson(src,mir,snap){
   if(faceFix)return null;if(!seg){getSeg();return mask=null}
   const w=AR>1?256:Math.round(256*AR),h=AR>1?Math.round(256/AR):256,same=mask&&mask.w===w&&mask.h===h;if(!snap&&!conv&&same&&segN++%Math.min(3,Math.ceil(segMs/8)))return mask;   // 느린 기기에서는 몇 장마다 한 번
   if(sgc.width!==w||sgc.height!==h){sgc.width=w;sgc.height=h}place(sgx,src,w,h,mir);
   try{const t=performance.now(),r=seg.segment(sgc),P=r.confidenceMasks[0].getAsFloat32Array().slice();r.close();
-    const d=sgx.getImageData(0,0,w,h).data,G=new Float32Array(w*h);for(let i=0,p=0;i<G.length;i++,p+=4)G[i]=(d[p]*77+d[p+1]*150+d[p+2]*29)/65280;
-    let c=0;for(const v of P)if(v>.5)c++;if(c<P.length*.008)return mask=null;                 // 사람이 없는 장면은 화면 전체를 고르게
-    const m=guided(G,P,w,h,4,.002);if(same&&!snap)for(let i=0;i<m.length;i++)m[i]=mask.m[i]+(m[i]-mask.m[i])*.65;mask={w,h,m};segMs+=(performance.now()-t-segMs)*.2;
+    const m=outline(P,sgx.getImageData(0,0,w,h).data,w,h);if(!m)return mask=null;                 // 사람이 없는 장면은 화면 전체를 고르게
+    if(same&&!snap)for(let i=0;i<m.length;i++)m[i]=mask.m[i]+(m[i]-mask.m[i])*.65;mask={w,h,m};segMs+=(performance.now()-t-segMs)*.2;
   }catch(e){console.warn(e);mask=null}
   return mask;
 }
 const personAt=(x,y)=>mask?mask.m[Math.min(mask.h-1,Math.max(0,Math.floor(y*mask.h)))*mask.w+Math.min(mask.w-1,Math.max(0,Math.floor(x*mask.w)))]:1;
 // 칸마다 사람인 정도(0~1)
-function personGrid(w,h){if(!mask)return null;const{w:mw,h:mh,m}=mask,o=new Float32Array(w*h);
-  for(let y=0,i=0;y<h;y++){const v=Math.min(mh-1.001,Math.max(0,(y+.5)*mh/h-.5)),a=v|0,f=v-a;for(let x=0;x<w;x++,i++){const u=Math.min(mw-1.001,Math.max(0,(x+.5)*mw/w-.5)),b=u|0,g=u-b,k=a*mw+b;o[i]=(m[k]*(1-g)+m[k+1]*g)*(1-f)+(m[k+mw]*(1-g)+m[k+mw+1]*g)*f}}return o}
+function personGrid(w,h){if(!mask)return null;const{w:mw,h:mh,m}=mask,o=keepBuf('P',Float32Array,w,h),X=new Int32Array(w),K=new Float32Array(w);
+  for(let x=0;x<w;x++){const u=Math.min(mw-1.001,Math.max(0,(x+.5)*mw/w-.5));X[x]=u|0;K[x]=u-X[x]}
+  for(let y=0,i=0;y<h;y++){const v=Math.min(mh-1.001,Math.max(0,(y+.5)*mh/h-.5)),a=v|0,f=v-a,r=a*mw;for(let x=0;x<w;x++,i++){const k=r+X[x],g=K[x],p=m[k],q=m[k+mw];if(p===q&&p===m[k+1]&&p===m[k+mw+1]){o[i]=p;continue}
+    o[i]=(p*(1-g)+m[k+1]*g)*(1-f)+(q*(1-g)+m[k+mw+1]*g)*f}}return o}
 // 사람 윤곽에서 바깥으로 얼마나 떨어졌는지. 사람 안쪽은 0
 function away(P,w,W,H){const D=new Float32Array(W*H);for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++)D[i]=P[(y*4+2)*w+x*4+2]>.5?0:1e4;
   for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){let d=D[i];if(x)d=Math.min(d,D[i-1]+4);if(y){d=Math.min(d,D[i-W]+4);if(x)d=Math.min(d,D[i-W-1]+5.6);if(x<W-1)d=Math.min(d,D[i-W+1]+5.6)}D[i]=d}
@@ -238,21 +237,41 @@ function findFaces(src,mir,snap){
   if(faceFix)return faceFix;
   if(classify&&(snap||!faces.length||nth++%3===0)){
     const w=snap?(AR>1?360:280):AR>1?288:208,h=Math.round(w/AR),e=Math.round(w*.12),fw=w+e*2,fh=h+e*2;if(fdc.width!==fw||fdc.height!==fh){fdc.width=fw;fdc.height=fh}   // 둘레에 여백을 둬서 화면 끝에 걸친 얼굴도 찾음
-    fdx.fillStyle='#777';fdx.fillRect(0,0,fw,fh);place(fdx,src,w,h,mir,e);const d=fdx.getImageData(0,0,fw,fh).data,g=new Uint8Array(fw*fh);for(let i=0,p=0;i<g.length;i++,p+=4)g[i]=(d[p]*77+d[p+1]*150+d[p+2]*29)>>8;
-    const q=pico.cluster_detections(pico.run_cascade({pixels:g,nrows:fh,ncols:fw,ldim:fw},classify,{shiftfactor:snap?.08:.12,minsize:22,maxsize:Math.min(w,h),scalefactor:snap?1.08:1.14}),.2).filter(f=>f[3]>(snap?FQ:FQ*.4)*(mask?.55:1)).slice(0,8).map(f=>({x:(f[1]-e)/w,y:(f[0]-e)/h,s:f[2]/w,m:0})).filter(f=>personAt(f.x,f.y)>.3);
-    if(snap)faces=q;
-    else{const old=[...faces],now=q.map(f=>{const k=old.findIndex(o=>Math.hypot(o.x-f.x,(o.y-f.y)/AR)<f.s*.6);if(k<0)return f;const o=old.splice(k,1)[0];return{x:o.x+(f.x-o.x)*.4,y:o.y+(f.y-o.y)*.4,s:o.s+(f.s-o.s)*.3,m:0}});
-      faces=now.concat(old.filter(o=>++o.m<6&&personAt(o.x,o.y)>.3))}   // 여러 명 중 한 명만 잠깐 놓쳐도 그 사람은 남겨 둠
+    fdx.fillStyle='#777';fdx.fillRect(0,0,fw,fh);place(fdx,src,w,h,mir,e);track(spotFaces(pico,classify,fdx.getImageData(0,0,fw,fh).data,w,h,e,snap),snap);
   }
-  return faces.length?faces:[{x:.5,y:.44,s:AR>1?.32:.55,none:true}];
+  return someFaces();
 }
-let FQ=30;
-const smooth=(a,b,x)=>{x=x<a?0:x>b?1:(x-a)/(b-a);return x*x*(3-2*x)};
+const FQ=30,someFaces=()=>faces.length?faces:[{x:.5,y:.44,s:AR>1?.32:.55,none:true}];
+// 새로 찾은 얼굴을 지난 얼굴과 이어 붙임
+function track(all,snap){const q=all.filter(f=>f.v>(snap?FQ:FQ*.4)*(mask?.55:1)).slice(0,8).filter(f=>personAt(f.x,f.y)>.3);if(snap)return faces=q;
+  const old=[...faces],now=q.map(f=>{const k=old.findIndex(o=>Math.hypot(o.x-f.x,(o.y-f.y)/AR)<f.s*.6);if(k<0)return f;const o=old.splice(k,1)[0];return{x:o.x+(f.x-o.x)*.4,y:o.y+(f.y-o.y)*.4,s:o.s+(f.s-o.s)*.3,m:0}});
+  faces=now.concat(old.filter(o=>++o.m<6&&personAt(o.x,o.y)>.3))}   // 여러 명 중 한 명만 잠깐 놓쳐도 그 사람은 남겨 둠
+// ---------- 사람 찾기를 일꾼(person.js)에게 맡김 ----------
+// 실시간 화면은 맡겨 두고 가장 최근 결과로 그림. 사진과 영상 변환은 prep으로 그 장면의 결과를 기다린 뒤 그림. 일꾼을 못 쓰면 위의 방식으로 화면에서 바로 찾음
+let brain=null,hired=null,brainSeg=false,segDone=null,anx=null,asked=0,pend=false,askT=0,seenOf=null,seenT=0,seenAll=false,brainMs=0,hiredOk=false;
+const waits=new Map(),segWait=new Promise(r=>segDone=r),redo=()=>{if(S.kind==='fc'&&src.k==='image'&&!work&&!busy)develop()};
+function hire(){return hired??=new Promise(done=>{
+  const quit=()=>{if(brain===false)return;brain?.terminate();brain=hiredOk=false;pend=false;for(const f of waits.values())f(null);waits.clear();segDone();done(false);redo()};
+  try{if(!window.OffscreenCanvas?.prototype.transferToImageBitmap)throw 0;anx=new OffscreenCanvas(2,2).getContext('2d');brain=new Worker('js/person.js')}catch{return void queueMicrotask(quit)}
+  const late=setTimeout(quit,8000);brain.onerror=e=>{console.warn(e.message);quit()};
+  brain.onmessage=({data:r})=>{if(r.hi){clearTimeout(late);hiredOk=true;brain.postMessage({load:[MP,MPM]});return done(true)}if(r.fail){console.warn(r.fail);return quit()}if(r.ready){brainSeg=true;segDone();return redo()}
+    const f=waits.get(r.id);waits.delete(r.id);if(r.err)console.warn(r.err);f?.(r)}})}
+const ask=(w,h,snap)=>new Promise(f=>{const bm=anx.canvas.transferToImageBitmap(),id=++asked;waits.set(id,f);brain.postMessage({id,bm,w,h,snap},[bm])});
+const askSize=(ar,snap)=>{const w=snap?(ar>1?360:280):ar>1?288:208,h=Math.round(w/ar);if(anx.canvas.width!==w||anx.canvas.height!==h){anx.canvas.width=w;anx.canvas.height=h}return[w,h]};
+function learn(r,fresh){const m=r.m;if(m&&!fresh&&mask&&mask.w===r.w&&mask.h===r.h)for(let i=0;i<m.length;i++)m[i]=mask.m[i]+(m[i]-mask.m[i])*.65;mask=m&&{w:r.w,h:r.h,m};track(r.q,fresh);seenOf=src;seenT=performance.now();brainMs+=(r.ms-brainMs)*.2}
+function people(s,mir,snap){
+  if(faceFix)return[null,faceFix];hire();if(brain===false)return[findPerson(s,mir,snap),findFaces(s,mir,snap)];
+  if(!snap&&!conv){const now=performance.now();if(seenOf!==src||now-seenT>1500){mask=null;faces=[]}
+    if(hiredOk&&!pend&&!waits.size&&now-askT>45){pend=true;askT=now;const who=src,fresh=!mask,[w,h]=askSize(AR);anx.drawImage(big,0,0,w,h);ask(w,h,false).then(r=>{pend=false;if(r&&src===who&&!conv)learn(r,fresh)})}}
+  return[mask,someFaces()]}
+// 사진 한 장이나 변환할 프레임의 사람을 미리 찾아 둠
+async function prep(el,w,h,fresh){if(!await hire()||!hiredOk||src.k==='image'&&seenOf===src&&seenAll)return;
+  const[a,b]=askSize(w/h,src.k==='image');place(anx,el,a,b,false);const who=src,r=await ask(a,b,src.k==='image');if(!r||src!==who)return;AR=w/h;learn(r,fresh);seenAll=r.seg}
 // 얼굴 타원까지의 거리: 1이면 얼굴 가장자리
 const ovals=(F,W,H)=>F.map(f=>({x:f.x*W,y:f.y*H+f.s*W*.08,a:f.s*W*.48,b:f.s*W*.63})),dist=(O,x,y)=>{let m=99;for(const o of O){const u=(x-o.x)/o.a,v=(y-o.y)/o.b,d=u*u+v*v;if(d<m)m=d}return Math.sqrt(m<9801?m:99)};
 // 얼굴이 가장 예쁘게 보이는 밝기로 맞춘 명암(0~1)
 function faceTone(L,w,h,O,aim,snap,P){
-  levels(L,snap);const span=Math.max(50,hi-lo),hs=new Uint32Array(256),con=S.con/100,e=ev(),T=new Float32Array(L.length);let c=0;
+  levels(L,snap);const span=Math.max(50,hi-lo),hs=new Uint32Array(256),con=S.con/100,e=ev(),T=keepBuf('T',Float32Array,w,h);let c=0;
   const sk=w>200?3:1;for(let y=0;y<h;y+=sk)for(let x=0;x<w;x+=sk)if(faces.length||faceFix||!P?dist(O,x,y)<.75:P[y*w+x]>.5){hs[L[y*w+x]]++;c++}
   let g=.85;if(c){let m=0,s=0;while(m<255&&(s+=hs[m])<c*.6)m++;g=Math.min(1.25,Math.max(.38,Math.log(aim)/Math.log(Math.min(.95,Math.max(.06,(m-lo)/span)))))}
   fg+=(g-fg)*(snap?1:.12);const lut=new Float32Array(256);for(let v=0;v<256;v++){const t=Math.pow(Math.min(1,Math.max(0,(v-lo)/span)),fg)*e;lut[v]=Math.min(1,Math.max(0,(t-.5)*con+.5))}
@@ -260,17 +279,17 @@ function faceTone(L,w,h,O,aim,snap,P){
 }
 const tint=(c,on)=>S.hue&&on?shift(c,S.hue,1):c;
 function renderGlow(cv,src,sw,sh,mir,area,snap){
-  const col=colNow(),rgb=col.id==='color',auto=col.id==='auto',[w,h,z]=grid(sw,sh,area),person=findPerson(src,mir,snap),F=findFaces(src,mir,snap),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h,O=ovals(F,w,h),P=person&&personGrid(w,h);
+  const col=colNow(),rgb=col.id==='color',auto=col.id==='auto',[w,h,z]=grid(sw,sh,area),{im,L:raw}=sample(src,w,h,mir),[person,F]=people(src,mir,snap),d=im.data,o=new Uint32Array(d.buffer),N=w*h,O=ovals(F,w,h),P=person&&personGrid(w,h);
   const hair=S.star?(faces.length?findHair(d,w,h,O):()=>false):null;
-  const L=box(raw,w,h,1),U=new Uint8Array(N);for(let i=0;i<N;i++)U[i]=L[i]*.45+raw[i]*.55;const T=faceTone(U,w,h,O,.84,snap,P);for(let i=0;i<N;i++)U[i]=T[i]*255;const B=box(U,w,h,Math.round(w/16));
+  const L=box(raw,w,h,1,'b1'),U=keepBuf('U',Uint8Array,w,h);for(let i=0;i<N;i++)U[i]=L[i]*.45+raw[i]*.55;const T=faceTone(U,w,h,O,.84,snap,P);for(let i=0;i<N;i++)U[i]=T[i]*255;const B=box(U,w,h,Math.round(w/16),'b2');
   const [dk,lt]=[col.b,col.i].sort((a,b)=>lumOf(a)-lumOf(b)),ink=rgbOf(auto?tint('#10152e',1):rgb?'#10131f':dk),ice=rgbOf(auto?tint('#e4ecff',1):lt),ro=rgbOf(col.k||lt),I=(255<<24|ink[2]<<16|ink[1]<<8|ink[0])>>>0,lv=new Uint8Array(N);
   const W4=w>>2,H4=h>>2,A=P&&away(P,w,W4,H4),far=O.reduce((m,o)=>m+o.a,0)/O.length*1.15;
-  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
-    const c=Math.min(H4-1,y>>2)*W4+Math.min(W4-1,x>>2),q=P&&P[i]<.5?A[c]/far:0;
-    const t=T[i]*1.02+B[i]/255*.16-.12-.36*smooth(0,3.4,q),on=t>B8[(y&7)*8+(x&7)];
-    if(!on){o[i]=I;continue}lv[i]=1;const p=i*4;
-    if(rgb)keepHue(d,p,raw[i],Math.min(1,raw[i]/255*1.25+.06));
-    if(!rgb){const k=smooth(.3,3.6,q)*.4;d[p]=ice[0]+(ro[0]-ice[0])*k;d[p+1]=ice[1]+(ro[1]-ice[1])*k;d[p+2]=ice[2]+(ro[2]-ice[2])*k}
+  const lit=(255<<24|ice[2]<<16|ice[1]<<8|ice[0])>>>0,dim=new Float32Array(W4*H4),hue=new Uint32Array(W4*H4);   // 네 칸씩 묶은 어둡기와 빛 색
+  if(A)for(let c=0;c<A.length;c++){const q=A[c]/far,k=smooth(.3,3.6,q)*.4,m=j=>Math.round(ice[j]+(ro[j]-ice[j])*k);dim[c]=.36*smooth(0,3.4,q);hue[c]=(255<<24|m(2)<<16|m(1)<<8|m(0))>>>0}
+  for(let y=0,i=0;y<h;y++)for(let x=0,r=(y>>2)*W4,b=(y&7)*8;x<w;x++,i++){
+    const out=P&&P[i]<.5,c=r+(x>>2);
+    if(!(T[i]*1.02+B[i]/255*.16-.12-(out?dim[c]:0)>B8[b+(x&7)])){o[i]=I;continue}
+    lv[i]=1;if(rgb)keepHue(d,i*4,raw[i],Math.min(1,raw[i]/255*1.25+.06));else o[i]=out?hue[c]:lit;
   }
   if(S.star){sky(raw,w,h,snap);const C=(255<<24|ice[2]<<16|ice[1]<<8|ice[0])>>>0;starsPerson(T,raw,w,h,O,hair,i=>{lv[i]=0;o[i]=I},i=>{lv[i]=1;o[i]=C},snap)}
   sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}

@@ -59,7 +59,7 @@ async function finish(){
 // 앨범 영상: 재생하지 않고 파일에서 프레임을 하나씩 꺼내 원본 시각 그대로 변환
 async function startFile(){
   clearMade();const s0=src,v=s0.el,w=v.videoWidth,h=v.videoHeight,[c,r,cw,ch]=grid(w,h,1.1e6);busy=work=true;stale=false;v.pause();prog(0);say('');ui();
-  if(isIm()&&!seg){await Promise.race([getSeg(),new Promise(r=>setTimeout(r,20000))]);if(src!==s0||!work)return}
+  if(isIm()){const late=new Promise(r=>setTimeout(r,20000));if(await hire()&&!brainSeg)await Promise.race([segWait,late]);if(brain===false&&!seg)await Promise.race([getSeg(),late]);if(src!==s0||!work)return}
   let job=null,cfg=null,lib=null;
   try{cfg=await encoderFor(c*cw,r*ch);if(cfg)lib=await getMux()}catch{cfg=null}
   if(cfg)try{
@@ -94,7 +94,7 @@ async function convert({w,h,cfg,t0,len,frames,audio,mute}){
       const gap=B.t-A.t,f=gap>0?Math.min(1,Math.max(0,(t-A.t)/gap)):0;let F=f<.5?A:B;
       if(A.img){F=F.img;if(gap>42&&f>.12&&f<.88){if(mixc.width!==F.width||mixc.height!==F.height){mixc.width=F.width;mixc.height=F.height}const x=mixc.getContext('2d');x.globalAlpha=1;x.drawImage(A.img,0,0);x.globalAlpha=f;x.drawImage(B.img,0,0);F=mixc}}
       else if(gap>42&&f>.12&&f<.88){const q=new Uint8Array(A.q.length);for(let i=0;i<q.length;i++)q[i]=A.q[i]+(B.q[i]-A.q[i])*f;F={...A,q}}   // 카메라가 빠뜨린 프레임은 앞뒤를 섞어 채움
-      render(cv,F,w,h,false,1.1e6,k===0);
+      if(isIm())await prep(F,w,h,k===0);render(cv,F,w,h,false,1.1e6,k===0);
       const vf=new VideoFrame(cv,{timestamp:Math.round(k*1e6/30),duration:33333});enc.encode(vf,{keyFrame:k%60===0});vf.close();
       while(enc.encodeQueueSize>4&&!err)await new Promise(r=>setTimeout(r,4));
       if(performance.now()-shown>90){shown=performance.now();prog(k/total);

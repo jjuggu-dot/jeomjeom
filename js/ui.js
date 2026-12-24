@@ -35,6 +35,9 @@ async function awake(on){want=on;if(asking)return;if(on&&!lock&&!document.hidden
 let boxK='';
 function guide(){const v=$('view'),W=$('scr').clientWidth,H=$('scr').clientHeight,full=v.classList.contains('fill'),k=[v.width,v.height,W,H,full,open].join();if(k===boxK)return;boxK=k;
   const s=Math.min(W/v.width,H/v.height),w=full?W:v.width*s,h=full?H:v.height*s;for(const i of['grid','level'])$(i).style.cssText=`left:${(W-w)/2}px;top:${full?0:(H-h)*(open?.14:.32)}px;width:${w}px;height:${h}px`}
+// 주소 끝에 #speed를 붙이면 속도를 보여 줌
+let speed=null;if(location.hash==='#speed'){const b=Object.assign(document.createElement('div'),{id:'speed'}),q=[];document.body.append(b);speed=ms=>{const t=performance.now();if(q.length&&t-q.at(-1)[0]>800)q.length=0;q.push([t,ms]);if(q.length<31)return;const[a]=q.shift(),n=q.at(-1)[0];if(q.n=(q.n|0)+1,q.n%15)return;const v=q.map(r=>r[1]).sort((x,y)=>x-y);
+  b.textContent=`${nameNow()} ${(30000/(n-a)).toFixed(0)}장/초 · 그리기 ${v[15].toFixed(0)}ms(최대 ${v[29].toFixed(0)}) · 사람 ${brain?brainMs.toFixed(0)+'ms':'화면에서'} · ${cam.videoWidth}×${cam.videoHeight}`}}
 function ui(){
   const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',edit=shoot||st==='done';
   on('hi',st==='home'&&!open);on('wait',st==='conv');on('out',st==='done'&&!stale);$('view').style.visibility=st==='done'&&!stale?'hidden':'';on('rec',st==='rec');
@@ -101,12 +104,12 @@ function size(){
   const sc=$('scr').clientWidth/$('scr').clientHeight,ar=S.ratio==='1:1'?1:S.ratio==='3:4'?(sc>1?4/3:.75):Math.min(2.4,Math.max(.42,sc));return w/h>ar?[e,Math.round(h*ar),h]:[e,w,Math.round(w/ar)];
 }
 
-let last=0;
+let last=0,cost=0;                                               // cost: 한 장 그리는 데 걸린 시간. 느린 기기에서는 그리는 사이에 손가락 반응을 받을 틈을 둠
 function tick(t){
   requestAnimationFrame(tick);
-  if(t-last<(rec?.raw?66:30)||conv||work||(made&&!stale)||src.k==='image')return; last=t;
+  if(t-last<Math.max(rec?.raw?66:30,cost*1.25)||conv||work||(made&&!stale)||src.k==='image')return; last=t;
   const[e,w,h]=size(); if(!w||!e||e.readyState<2)return;
-  render($('view'),e,w,h,src.mir,1.1e6,false);if(S.grid||S.level)guide();
+  const t0=performance.now();render($('view'),e,w,h,src.mir,1.1e6,false);const took=performance.now()-t0;cost+=(took-cost)*.2;speed?.(took);if(S.grid||S.level)guide();
   if(rec){const s=Math.floor((Date.now()-rec.t)/1000);$('rec').textContent=`${s/60|0}:${String(s%60).padStart(2,'0')}`;if(src.k==='live'&&s>=60)stop()}
 }
 
@@ -121,7 +124,7 @@ function show(blob,ext,text,info){
   ui();if(v)el.play().catch(()=>{});
 }
 let dev=0;
-function develop(){const n=++dev,[e,w,h]=size(),c=mk(2,2),t=render(c,e,w,h,false,3.4e6,true)();buf=null;
+async function develop(){const n=++dev,[e,w,h]=size();if(S.kind==='fc')await prep(e,w,h,true);if(n!==dev||src.k!=='image')return;const c=mk(2,2),t=render(c,e,w,h,false,3.4e6,true)();buf=null;
   c.toBlob(b=>{if(n!==dev||src.k!=='image')return;if(b)show(b,'png',t);else{leave();say('사진을 만들지 못했어요. 세밀도를 낮춰 보세요',5000)}},'image/png')}
 function photo(){ // 찍은 순간을 그대로 보관해서, 찍은 뒤에도 무늬와 색을 바꿀 수 있게 함
   const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);const c=mk(w,h),x=c.getContext('2d');if(src.mir)x.setTransform(-1,0,0,1,w,0);x.drawImage(e,...crop(e,w/h),0,0,w,h);

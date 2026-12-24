@@ -1,6 +1,6 @@
 // 버튼, 손동작, 저장, 효과 창
 $('shot').onclick=()=>{
-  if(cnt)return cancel();if(busy)return; if(rec)return stop();
+  if(cnt)return cancel();if(busy||src.k==='image')return; if(rec)return stop();
   if(src.k==='demo')return noCam?$(S.mode==='video'?'fVid':'fPho').click():live();
   if(src.k==='video')return startFile();
   const go=()=>S.mode==='video'?startLive():photo();if(!S.timer)return go();
@@ -32,7 +32,7 @@ for(const t of['gesturestart','gesturechange'])el.addEventListener(t,e=>e.preven
 el.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){if(e.isPrimary)pts.clear();pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&src.k==='live'&&!cnt&&!(rec&&!rec.raw)){p=null;pinch={d:span(),z:ZOOM};return}}p=e.isPrimary&&!conv&&!work&&!cnt&&!(rec&&!rec.raw)?{x:e.clientX,y:e.clientY,x0:e.clientX,t:e.timeStamp,low:!open&&e.clientY>innerHeight*.7,ev:S.ev,con:S.con,k:null}:null});
 el.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);p=pinch=null});
 el.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);if(pinch){if(pts.size>1){say('');ZOOM=Math.min(3,Math.max(1,pinch.z*span()/pinch.d));if(ZOOM<1.04)ZOOM=1;hud('zoom',ZOOM)}return}if(!p)return;const x=e.clientX-p.x,y=e.clientY-p.y;if(!p.k){if(Math.hypot(x,y)<12)return;say('');p.k=Math.abs(y)>Math.abs(x)?(p.low&&y<0&&!rec?'open':'ev'):'con';p.x=e.clientX;p.y=e.clientY;try{el.setPointerCapture(e.pointerId)}catch{}return}
-  if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(v!==S[p.k])set(p.k,v);hud(p.k,v)});
+  if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(v!==S[p.k])soon(p.k,v);hud(p.k,v)});
 el.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(pinch){pinch=null;return ui()}if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
   const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return set('mode',fx<0?'video':'photo')}if(q.k||rec||e.timeStamp-q.t>350)return;
   if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM>1){S.ev=0;ZOOM=1;set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false)});
@@ -73,6 +73,8 @@ $('txt').onclick=()=>save(made.name+'.txt',made.text);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(made.text);say('글자를 복사했어요',4000)}catch{say('복사하지 못했어요. txt로 저장해 주세요',5000)}};
 
 // ---------- 꾸미기 ----------
+// 끄는 동안에는 값만 바로 바꾸고, 저장과 버튼 정리는 화면이 그려질 때 한 번만
+let later=0;const soon=(k,v)=>{S[k]=v;later||=requestAnimationFrame(()=>{later=0;set(k,S[k])})};
 let wait=0;
 function set(k,v){S[k]=v;keep();
   if(src.k==='image'){clearTimeout(wait);wait=setTimeout(develop,80)}
@@ -102,7 +104,7 @@ $('rnd').onclick=()=>{const any=q=>{const a=[...document.querySelectorAll(q)].fi
 // 원본 비교: 누르고 있는 동안만 원본을 보여 줌
 {const b=$('cmp'),o=$('orig'),peek=on=>{if(on&&src.k==='image'){const k=Math.min(1,1920/Math.max(src.w,src.h));o.width=Math.round(src.w*k);o.height=Math.round(src.h*k);o.getContext('2d').drawImage(src.el,0,0,o.width,o.height)}o.hidden=!on;b.classList.toggle('active',on)};
   b.onpointerdown=e=>{try{b.setPointerCapture(e.pointerId)}catch{}peek(true)};b.onpointerup=b.onpointercancel=()=>peek(false);b.oncontextmenu=e=>e.preventDefault()}
-for(const[k,[,a,z]]of Object.entries(PAR)){const e=$(k);e.min=a;e.max=z;e.value=S[k];e.oninput=()=>{let v=+e.value;if(k==='ev'&&Math.abs(v)<6)v=0;set(k,v)}}
+for(const[k,[,a,z]]of Object.entries(PAR)){const e=$(k);e.min=a;e.max=z;e.value=S[k];e.oninput=()=>{soon(k,+e.value)}}
 const BASE={det:80,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);ZOOM=1;set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
 // 목록이 옆으로 더 있으면 끝을 흐리게
 const more=()=>document.querySelectorAll('.strip').forEach(e=>e.classList.toggle('more',e.scrollLeft+e.clientWidth<e.scrollWidth-8));document.querySelectorAll('.strip').forEach(e=>e.addEventListener('scroll',more,{passive:true}));
