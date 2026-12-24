@@ -40,10 +40,10 @@ let lkT=0;
 function renderLook(cv,src0,sw,sh,mir,area,snap){
   const[w,h]=grid(sw,sh,area),W=w*3,H=h*3,{im,L:raw}=sample(src0,w,h,mir),d=im.data,still=snap&&src.k!=='video'&&!faceFix,frz=still&&held&&LK.src===held,fresh=snap&&!frz||!frz&&(LK.src!==src||LK.look!==S.look);
   const now=performance.now(),dt=conv?1/30:lim((now-lkT)/1000,0,.2);lkT=now;if(!frz){LK.t+=dt;LK.src=src;LK.look=S.look}
-  const[P]=people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
-  const plain=S.look==='cyan'&&S.cyan==='print';if(!plain)scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
+  const[P]=SUBS[S.look]?[null]:people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
+  const plain=S.look==='cyan';if(!plain)scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
   const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh,P};if(!plain&&(S.ev||S.con!==115))tune(big);
-  (S.look==='glass'?glass:SUBS[S.look]&&!plain?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&S.look!=='glass'&&S.look!=='glitch')grain(x,W,H);return()=>''}
+  (S.look==='glass'&&S.glass==='flower'?glass:SUBS[S.look]?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look])grain(x,W,H);return()=>''}
 // ---------- 엑스레이 ----------
 // 화면은 투명한 뼈대로. 작은 상자들은 윤곽과 움직이는 곳에 붙어 따라다니다가 순간순간 다른 곳으로 튐. 글자는 그 자리의 실제 좌표(원본 픽셀)와 색 코드
 const rayLut=(()=>{const o=new Uint32Array(256);for(let i=0;i<256;i++){const v=i/255,u=v<.5?v*2:v*2-1,c=v<.5?[24,23,25,104,122,144]:[104,122,144,236,244,250],m=j=>Math.round(mixN(c[j],c[j+3],u));o[i]=(255<<24|m(2)<<16|m(1)<<8|m(0))>>>0}return o})();

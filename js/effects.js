@@ -265,7 +265,7 @@ function people(s,mir,snap){
     if(hiredOk&&!pend&&!waits.size&&now-askT>(still>3?200:90)){pend=true;askT=now;const who=src,fresh=!mask,[w,h]=askSize(AR);anx.drawImage(big,0,0,w,h);ask(w,h,false).then(r=>{pend=false;if(r&&src===who&&!conv)learn(r,fresh,.8)})}}
   return[mask,someFaces()]}
 // 사진 한 장이나 변환할 프레임의 사람을 미리 찾아 둠
-async function prep(el,w,h,fresh){if(!await hire()||!hiredOk||src.k==='image'&&seenOf===src&&seenAll)return;
+async function prep(el,w,h,fresh){if(S.kind==='lk'&&SUBS[S.look])return needObj()?prepObj(el,w,h,fresh):undefined;if(!await hire()||!hiredOk||src.k==='image'&&seenOf===src&&seenAll)return;
   const[a,b]=askSize(w/h,src.k==='image');place(anx,el,a,b,false);const who=src,r=await ask(a,b,src.k==='image');if(!r||src!==who)return;AR=w/h;learn(r,fresh);seenAll=r.seg}
 // 얼굴 타원까지의 거리: 1이면 얼굴 가장자리
 const ovals=(F,W,H)=>F.map(f=>({x:f.x*W,y:f.y*H+f.s*W*.08,a:f.s*W*.48,b:f.s*W*.63})),dist=(O,x,y)=>{let m=99;for(const o of O){const u=(x-o.x)/o.a,v=(y-o.y)/o.b,d=u*u+v*v;if(d<m)m=d}return Math.sqrt(m<9801?m:99)};
@@ -299,7 +299,7 @@ function renderGlow(cv,src,sw,sh,mir,area,snap){
   return braille(lv,w,h,1);
 }
 const glc=mk(2,2);
-const isIm=()=>S.kind==='fc'||S.kind==='lk',needSeg=()=>S.kind==='fc'||S.kind==='lk'&&S.look!=='cut';   // 색이 있는 그림이 필요한 효과, 사람 윤곽까지 필요한 효과
+const isIm=()=>S.kind==='fc'||S.kind==='lk',needSeg=()=>S.kind==='fc'||S.kind==='lk'&&S.look!=='cut'&&!SUBS[S.look];   // 색이 있는 그림이 필요한 효과, 사람 윤곽까지 필요한 효과
 function render(...a){AR=a[2]/a[3];return(pileOn()?renderPile:S.kind==='lk'?renderLook:S.kind==='px'?renderPx:S.kind==='fc'?(S.face==='glow'?renderGlow:renderFc):renderTx)(...a)}
 function renderTx(cv,src,sw,sh,mir,area,snap){
   const set=activeSet(),col=colNow(),[cols,rows,cw,ch]=grid(sw,sh,area);

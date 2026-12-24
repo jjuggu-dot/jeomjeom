@@ -37,7 +37,7 @@ async function startLive(){
   busy=false;if(src.k!=='live')return;if(!cfg)return start();    // 오래된 브라우저는 예전 방식으로
   const chunks=[],me={raw:true,chunks,lib,t:Date.now(),w,h},c=mk(W,H),x=c.getContext('2d'),mir=src.mir;let t0=-1,n=0;
   try{me.enc=new VideoEncoder({output:(k,m)=>chunks.push([k,m]),error:e=>me.err=e});me.enc.configure({...cfg,latencyMode:'realtime'})}catch{return start()}
-  rec=me;say('');ui();
+  rec=me;recPt=OBJ?.src===src&&!OBJ.none?[OBJ.px+OBJ.dx,OBJ.py+OBJ.dy]:null;say('');ui();
   const grab=now=>{if(rec!==me)return;cam.requestVideoFrameCallback(grab);if(me.err)return stop();if(me.enc.encodeQueueSize>4)return;
     if(t0<0)t0=now;place(x,cam,W,H,mir);const f=new VideoFrame(c,{timestamp:Math.round((now-t0)*1000)});me.enc.encode(f,{keyFrame:n++%30===0});f.close()};
   cam.requestVideoFrameCallback(grab);

@@ -38,7 +38,9 @@ el.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerI
   if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(pileOn())return;if(v!==S[p.k])soon(p.k,v);hud(p.k,v)});
 el.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(pinch){pinch=null;return ui()}if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
   const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return turn(fx<0?1:-1)}if(q.k||rec||e.timeStamp-q.t>350)return;
-  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM>1){S.ev=0;ZOOM=1;set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false)});
+  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM>1){S.ev=0;ZOOM=1;set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false);else{const r=spotOf(e);if(r)pickAt(...r)}});
+// 누른 자리를 사진 안의 자리(0~1)로 바꿈
+function spotOf(e){const im=$('out').firstElementChild,done=made&&!stale;if(done&&im?.tagName!=='IMG')return null;const b=el.getBoundingClientRect(),v=$('view'),w=done?im.naturalWidth:v.width,h=done?im.naturalHeight:v.height,full=!done&&v.classList.contains('fill'),s=(full?Math.max:Math.min)(b.width/w,b.height/h),x=(e.clientX-b.left-(b.width-w*s)/2)/(w*s),y=(e.clientY-b.top-(b.height-h*s)*(full||done?.5:.32))/(h*s);return x>0&&y>0&&x<1&&y<1?[x,y]:null}
 }
 for(const id of['grab','mode']){let p=null;const el=$(id);el.addEventListener('pointerdown',e=>{p=e.isPrimary?[e.clientX,e.clientY]:null});el.addEventListener('pointercancel',()=>p=null);
   el.addEventListener('pointerup',e=>{if(!p||rec||conv||work||cnt)return;const x=e.clientX-p[0],y=e.clientY-p[1];p=null;if(id==='grab'){if(y>20)sheet(false)}else if(Math.abs(x)>14){swiped=Date.now();turn(x<0?1:-1)}})}
@@ -97,7 +99,7 @@ const head=mk(112,112);{const x=head.getContext('2d'),E=(c,a,b,r,s)=>{x.fillStyl
   E('#20100e',46,58,4,5);E('#20100e',67,58,4,5);E('#a8423e',57,76,8,3)}
 // 사진 느낌 효과의 타일에는 꽃 그림
 const bloom=mk(112,112);{const x=bloom.getContext('2d');x.fillStyle='#14181c';x.fillRect(0,0,112,112);x.strokeStyle='#5f8a5a';x.lineWidth=5;x.beginPath();x.moveTo(56,56);x.quadraticCurveTo(62,88,52,112);x.stroke();for(let i=0;i<7;i++){x.save();x.translate(56,50);x.rotate(i*Math.PI*2/7);const g=x.createLinearGradient(0,0,0,-42);g.addColorStop(0,'#d8567c');g.addColorStop(1,'#ffd3dc');x.fillStyle=g;x.beginPath();x.ellipse(0,-24,12,20,0,0,7);x.fill();x.restore()}x.fillStyle='#ffc94d';x.beginPath();x.arc(56,50,9,0,7);x.fill()}
-for(const[k,v]of Object.entries(LOOKS))tile('sets','look:'+k,v.n,{kind:'lk',look:k,glass:'frost',glitch:'break',blur:'spin',cyan:'print',det:80,mode:'photo'},bloom);
+for(const[k,v]of Object.entries(LOOKS))tile('sets','look:'+k,v.n,{kind:'lk',look:k,glass:'frost',glitch:'break',blur:'dream',det:80,mode:'photo'},bloom);
 // 종류 타일은 그 효과를 처음 고를 때 만듦. 켤 때 한꺼번에 만들면 시작이 느려짐
 const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;for(const[k,v]of Object.entries(SUBS[look]))tile('kinds',look+':'+k,v.n,{kind:'lk',look,[look]:k,det:80,mode:'photo'},bloom)}
 for(const[k,v]of Object.entries(SETS))tile('sets','set:'+k,v.n,{kind:'tx',set:k,col:'mono',det:k==='han'?14:10,own:S.own});
@@ -105,7 +107,7 @@ for(const[k,v]of Object.entries(FACES))tile('sets','face:'+k,v.n,{kind:'fc',face
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
 for(const i of['sets','kinds','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');if(k!=='col')autoFc=false;
   pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
-function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='look'){if(S.kind==='lk'&&S.look===v&&v!=='glass'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}S.kind=S.land='lk'}if(SUBS[k]&&k!=='glass'&&S[k]===v){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
+function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='look'){if(S.kind==='lk'&&S.look===v&&v!=='glass'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}S.kind=S.land='lk'}if(SUBS[k]&&S[k]===v&&v!=='flower'&&v!=='dream'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
 $('star').onclick=()=>set('star',!S.star);
 // 랜덤: 효과와 색만 바꾸고 별, 세밀도, 노출은 그대로 둠. 직접 쓰기는 글자를 적어야 해서 뺌
 $('rnd').onclick=()=>{const any=q=>{const a=[...document.querySelectorAll(q)].filter(b=>!b.hidden&&b.dataset.v!=='set:own'&&b.getAttribute('aria-pressed')!=='true');return a[Math.floor(Math.random()*a.length)].dataset.v.split(':')};
