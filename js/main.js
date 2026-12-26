@@ -92,16 +92,16 @@ function tile(box,v,name,o,pic=ball){
   const b=document.createElement('button'),c=mk(2,2),l=document.createElement('span'),keepS=S,keepL=LK,keepF=faces,a=lo,z=hi;LK={seed:7,t:0};b.className='tile';b.dataset.v=v;l.textContent=name;b.append(c,l);$(box).append(b);
   S={...S,con:115,star:false,ev:0,hue:0,...o};if(o.col)S.colF=o.col;faceFix=[{x:.5,y:.5,s:.52}];render(c,pic,112,112,false,112*112,true);faceFix=null;faces=keepF;S=keepS;LK=keepL;lo=a;hi=z;return c}
 // 효과 목록. 같은 점무늬 공이 효과마다 어떻게 변하는지 보여 줌(assets/fx.png에 BALLS 순서로 한 줄). 인물 효과만 아이콘
-const BALLS=['check','bayer','basic','fine','han','num','code','own','xray','cut','cyan','glass','glitch','blur',
-  'frost','flower','tile','wave','strip','break','text','scatter','scan','tiles','dream','wind','flow'];   // 둘째 줄은 유리, 글리치, 블러의 종류
+const BALLS=['check','bayer','basic','fine','han','num','code','own','xray','cut','cyan','trail','glitch','blur',
+  'dream','frost','flower','strip','text','scan','tiles'];   // 둘째 줄은 블러와 글리치의 종류
 function fxTile(v,name,box='sets'){const k=v.split(':')[1],n=BALLS.indexOf(k),b=document.createElement('button'),i=document.createElement('i'),l=document.createElement('span');b.className='tile';b.dataset.v=v;
-  if(n<0)i.innerHTML=pix(FXI[k].split('/'),2);else i.style.cssText=`background:url(assets/fx.png?v=5) ${-66*n}px 0/${66*BALLS.length}px 66px`;l.textContent=name;b.append(i,l);$(box).append(b)}
+  if(n<0)i.innerHTML=pix(FXI[k].split('/'),2);else i.style.cssText=`background:url(assets/fx.png?v=6) ${-66*n}px 0/${66*BALLS.length}px 66px`;l.textContent=name;b.append(i,l);$(box).append(b)}
 for(const[p,o]of[['pat',PATS],['set',SETS],['face',FACES],['look',LOOKS]])for(const[k,v]of Object.entries(o))fxTile(p+':'+k,v.n);
 const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;for(const[k,v]of Object.entries(SUBS[look]))fxTile(look+':'+k,v.n,'kinds')}
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
 for(const i of['sets','kinds','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');if(k!=='col')autoFc=false;
   pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
-function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='look'){if(S.kind==='lk'&&S.look===v&&v!=='glass'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}S.kind=S.land='lk'}if(SUBS[k]&&S[k]===v&&v!=='flower'&&v!=='dream'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
+function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='look'){if(S.kind==='lk'&&S.look===v&&v!=='blur'&&v!=='cyan'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}S.kind=S.land='lk'}if(SUBS[k]&&S[k]===v&&k==='glitch'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}if(k==='col'&&S.kind==='fc')k='colF';set(k,v)}
 $('star').onclick=()=>set('star',!S.star);
 // 랜덤: 효과와 색만 바꾸고 별, 세밀도, 노출은 그대로 둠. 직접 쓰기는 글자를 적어야 해서 뺌
 $('rnd').onclick=()=>{const any=q=>{const a=[...document.querySelectorAll(q)].filter(b=>!b.hidden&&b.dataset.v!=='set:own'&&b.getAttribute('aria-pressed')!=='true');return a[Math.floor(Math.random()*a.length)].dataset.v.split(':')};

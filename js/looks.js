@@ -1,5 +1,5 @@
-// 사진 느낌을 살리는 효과(추적, 조각, 청사진)와 콜라주
-const LOOKS={xray:{n:'추적'},cut:{n:'조각'},cyan:{n:'청사진'}};
+// 사진 느낌을 살리는 효과(추적, 조각, 청사진, 잔상)와 콜라주
+const LOOKS={xray:{n:'추적'},cut:{n:'조각'},cyan:{n:'청사진'},trail:{n:'잔상'}};
 const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const lim=(v,a=0,b=1)=>v<a?a:v>b?b:v,mixN=(a,b,k)=>a+(b-a)*k,two=v=>String(v).padStart(2,'0'),newSeed=()=>1+Math.floor(Math.random()*99999);
 // 필름 알갱이
@@ -30,53 +30,54 @@ function spot(r,others,n=16){let b=null,m=-1;for(let i=0;i<n;i++){const u=.05+r(
 function follow(b){const A=LK.old,B=LK.L,w=LK.gw,h=LK.gh;if(!A)return;const x=Math.floor(b.u*w),y=Math.floor(b.v*h),R=3,P=2;if(x<R+P||y<R+P||x>=w-R-P||y>=h-R-P)return;let m=1e9,bx=0,by=0,zero=0;
   for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){let e=0;for(let q=-P;q<=P;q++)for(let p=-P;p<=P;p++)e+=Math.abs(A[(y+q)*w+x+p]-B[(y+j+q)*w+x+i+p]);if(!i&&!j)zero=e;if(e<m){m=e;bx=i;by=j}}
   if(m<zero*.8){b.u=lim(b.u+bx/w,.04,.96);b.v=lim(b.v+by/h,.04,.96)}}
-// 가장 볼 만한 네모 자리. 얼굴이 있으면 얼굴을 먼저
+// 사람이 있으면 큰 창이 얼굴을 먼저 봄
 const seenFaces=()=>faceFix?[]:faces;
-function best(w,h){const{gw,gh,s}=LK,a=Math.round(w*gw),b=Math.round(h*gh),I=new Float64Array((gw+1)*(gh+1));for(let y=0;y<gh;y++){let t=0;for(let x=0;x<gw;x++){t+=s[y*gw+x]*(1.15-Math.hypot(x/gw-.5,(y/gh-.47)*.9));I[(y+1)*(gw+1)+x+1]=I[y*(gw+1)+x+1]+t}}
-  const f=seenFaces()[0];if(f)return[lim(f.x-w/2,.03,.97-w),lim(f.y-h/2,.03,.97-h),w,h];
-  let m=-1,o=[.5-w/2,.4-h/2,w,h];for(let y=Math.ceil(gh*.05);y+b<gh*.95;y+=2)for(let x=Math.ceil(gw*.04);x+a<gw*.96;x+=2){const q=I[(y+b)*(gw+1)+x+a]-I[y*(gw+1)+x+a]-I[(y+b)*(gw+1)+x]+I[y*(gw+1)+x];if(q>m){m=q;o=[x/gw,y/gh,w,h]}}return o}
 // ---------- 효과 공통 ----------
 let lkT=0;
 function renderLook(cv,src0,sw,sh,mir,area,snap){
   const[w,h]=grid(sw,sh,area),W=w*3,H=h*3,{im,L:raw}=sample(src0,w,h,mir),d=im.data,still=snap&&src.k!=='video'&&!faceFix,frz=still&&held&&LK.src===held,fresh=snap&&!frz||!frz&&(LK.src!==src||LK.look!==S.look);
   const now=performance.now(),dt=conv?1/30:lim((now-lkT)/1000,0,.2);lkT=now;if(!frz){LK.t+=dt;LK.src=src;LK.look=S.look}
-  const[P]=SUBS[S.look]||S.look==='cut'?[null]:people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
+  if(S.look==='xray')people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
   scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
-  const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh,P};if(S.ev||S.con!==115)tune(big);
-  (SUBS[S.look]?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look])grain(x,W,H);return()=>''}
+  const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh};if(S.ev||S.con!==115)tune(big);
+  (SUBS[S.look]||S.look==='trail'?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look]&&S.look!=='cyan')grain(x,W,H);return()=>''}
 // ---------- 추적 ----------
-// 화면은 투명한 뼈대로. 작은 상자들은 윤곽과 움직이는 곳에 붙어 따라다니다가 순간순간 다른 곳으로 튐. 글자는 그 자리의 실제 좌표(원본 픽셀)와 색 코드
-const rayLut=(()=>{const o=new Uint32Array(256);for(let i=0;i<256;i++){const v=i/255,u=v<.5?v*2:v*2-1,c=v<.5?[24,23,25,104,122,144]:[104,122,144,236,244,250],m=j=>Math.round(mixN(c[j],c[j+3],u));o[i]=(255<<24|m(2)<<16|m(1)<<8|m(0))>>>0}return o})();
-function edgeInvert(raw,w,h,fresh,hold){let s=0,k=0;for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=4)if(x<w*.1||x>w*.9||y<h*.08){s+=raw[y*w+x];k++}s/=k*255;return LK.inv=fresh?s>.43:hold?LK.inv:LK.inv?s>.37:s>.49}
-function ray({x,im,d,raw,w,h,W,H,U,sw,sh,fresh,frz,P}){
-  const G=P&&personGrid(w,h);                                   // 사람은 네거티브로 뒤집으면 무서워 보여서 밝은 쪽 그대로 비침
-  const inv=edgeInvert(raw,w,h,fresh,frz),bl=box(raw,w,h,Math.round(w/14),'b2'),o=new Uint32Array(d.buffer),e=ev(),c=S.con/115;
-  for(let y=0,i=0;y<h;y++)for(let q=0;q<w;q++,i++){const l=raw[i]/255,gx=(raw[q<w-1?i+1:i]-raw[q?i-1:i])/255,gy=(raw[y<h-1?i+w:i]-raw[y?i-w:i])/255,t=G&&inv?mixN((1-l)*.6,l,smooth(.4,.95,G[i])):inv?1-l:l,g=Math.sqrt(gx*gx+gy*gy)*1.9;
-    const v=((t*t*.52+Math.abs(l-bl[i]/255)*.75+(g>.65?.65:g)-.03)*e-.35)*c+.35;o[i]=rayLut[v<=0?0:v>=1?255:v*255|0]}
-  sx.putImageData(im,0,0);x.drawImage(sm,0,0,W,H);
-  const r=LK.r,t=LK.t,slow=calm?3:1,n=faceFix?4:Math.round(5+(S.det-30)/150*24);if(fresh){LK.b=[];LK.win=[{},{}]}
+// 사진은 원래 색 그대로. 큰 창 하나와 작은 상자들이 눈에 띄는 곳에 붙어 따라다니다가 순간순간 다른 곳으로 튀고, 서로 가는 선으로 이어짐
+// 상자마다 하는 일이 다름: 크게 보기, 옆자리 풍경을 끌어오기, 옅은 색, 가위표, 빈 상자. 글자는 그 자리의 실제 좌표(원본 픽셀)와 색 코드
+const BOXES=[[1,1],[4,3],[3,4],[3,2],[1,1],[2,1]];
+function ray({x,raw,w,h,W,H,U,sw,sh,fresh,frz}){
+  x.drawImage(big,0,0,W,H);let av=0;for(let i=0;i<raw.length;i+=11)av+=raw[i];av/=raw.length/11*255;const dark=LK.ink=fresh||LK.ink==null?av>.56:LK.ink?av>.5:av>.62;   // 밝은 사진에는 짙은 자줏빛 선, 어두운 사진에는 흰 선
+  const line=dark?'rgba(84,14,42,.92)':'rgba(246,247,242,.94)',thin=dark?'rgba(84,14,42,.6)':'rgba(246,247,242,.62)',halo=dark?'rgba(255,250,248,.62)':'rgba(16,16,20,.62)';
+  const r=LK.r,t=LK.t,slow=calm?3:1,n=Math.round(5+(S.det-30)/150*13),K=Math.min(W,H);if(fresh){LK.b=[];LK.win=[{}]}
+  const go=(b,p)=>{b.pu=b.x;b.pv=b.y;b.u=b.x=p[0];b.v=b.y=p[1];b.at=t},glide=b=>{follow(b);b.x+=(b.u-b.x)*.35;b.y+=(b.v-b.y)*.35};
   if(!frz){
-    LK.win.forEach((q,i)=>{if(q.end>t)return follow(q);const F=seenFaces(),f=F.length&&r()<(i?.25:.7)?F[Math.floor(r()*F.length)]:null,p=f?[f.x,f.y]:spot(r,LK.win.filter(o=>o!==q&&o.w),i?10:26);q.pu=q.u;q.pv=q.v;q.w=i?.13+r()*.12:f?lim(f.s*1.25,.24,.6):.28+r()*.2;q.k=.8+r()*.65;[q.u,q.v]=p;q.at=t;q.end=t+(i?.5+r()*.9:1.1+r()*1.5)*slow});
+    const q=LK.win[0];if(q.end>t)glide(q);else{const F=seenFaces(),f=F.length&&r()<.75?F[Math.floor(r()*F.length)]:null;go(q,f?[f.x,f.y]:spot(r,[],26));[q.a,q.b]=[[4,5],[1,1],[5,4],[3,4]][Math.floor(r()*4)];q.w=f?lim(f.s*1.3,.3,.52):.32+r()*.1;q.end=t+(2+r()*2)*slow}
     while(LK.b.length<n)LK.b.push({end:t-1});LK.b.length=n;
-    for(const b of LK.b){if(b.end>t){follow(b);continue}b.pu=b.u;b.pv=b.v;[b.u,b.v]=spot(r,LK.b.filter(o=>o!==b&&o.w));b.w=.028+r()*r()*.13;b.k=.5+r()*1.3;const z=r();b.type=z<.14?1:z<.3?2:z<.4?3:0;b.tag=r()<.55?1+Math.floor(r()*3):0;b.at=t;b.end=t+(.18+r()*r()*1.5)*slow}
+    for(const b of LK.b){if(b.end>t){glide(b);continue}go(b,spot(r,LK.b.filter(o=>o!==b&&o.w),22));[b.a,b.b]=BOXES[Math.floor(r()*BOXES.length)];b.w=.1+r()*r()*.1;const z=r();b.type=z<.2?1:z<.42?2:z<.6?3:z<.76?4:0;b.tint=r()<.5;b.tag=r()<.68?1+Math.floor(r()*3):0;b.end=t+(.5+r()*r()*2.6)*slow}
   }
-  const line='rgba(238,243,246,.9)',rect=b=>{const a=b.w*W,c=a*b.k;return[Math.round(lim(b.u*W-a/2,3,W-a-3)),Math.round(lim(b.v*H-c/2,3,H-c-3)),Math.round(a),Math.round(c)]},hop=b=>b.pu!=null&&t-b.at<.09&&!fresh;
-  const say2=(s,a,b,al='left')=>{x.textAlign=al;x.lineWidth=4*U;x.strokeStyle='rgba(18,18,22,.7)';x.strokeText(s,a,b);x.fillStyle='#f4f6f6';x.fillText(s,a,b)};
-  // 원래 색이 보이는 창. 자리를 옮기는 순간에는 가로로 어긋나게 잘림
-  const wins=LK.win.map(rect);wins.forEach(([a,b,c,e],i)=>{const q=LK.win[i];if(hop(q)){const m=5;for(let j=0;j<m;j++){const y=Math.round(b+e*j/m),k=Math.round(e/m),s=Math.round(noAt(j*31,Math.round(q.at*997))*c*.5);x.drawImage(big,a,y,c,k,a+s,y,c,k)}}else x.drawImage(big,a,b,c,e,a,b,c,e)});
-  const R=LK.b.map(rect);x.lineWidth=Math.max(1,1.2*U);x.strokeStyle='rgba(238,243,246,.62)';x.beginPath();LK.b.forEach((b,i)=>{const[a,c,e,f]=R[i],p=[a+(i&1?e:0),c+(i&2?f:0)];i?x.lineTo(...p):x.moveTo(...p)});x.stroke();
-  LK.b.forEach((b,i)=>{let[a,c,e,f]=R[i];if(hop(b)){a+=Math.round(noAt(i*17,Math.round(b.at*997))*40*U);x.strokeStyle='rgba(255,217,138,.9)';const q=b.w*W;x.strokeRect(b.pu*W-q/2,b.pv*H-q*b.k/2,q,q*b.k)}
-    if(b.type===1)x.drawImage(big,a,c,e,f,a,c,e,f);else if(b.type===3)x.drawImage(big,a+e*.3,c+f*.3,e*.4,f*.4,a,c,e,f);else if(b.type===2){x.fillStyle=i&1?'rgba(150,92,140,.42)':'rgba(70,160,170,.4)';x.fillRect(a,c,e,f)}
-    x.strokeStyle=line;x.lineWidth=Math.max(1,1.4*U);x.strokeRect(a,c,e,f);const m=5*U,X=a+e/2,Y=c+f/2;x.beginPath();x.moveTo(X-m,Y);x.lineTo(X+m,Y);x.moveTo(X,Y-m);x.lineTo(X,Y+m);x.stroke()});
-  x.lineWidth=2*U;x.strokeStyle=line;wins.forEach(q=>x.strokeRect(...q));if(faceFix)return;
-  mono(x,15*U);const pos=(u,v)=>`x${Math.round(u*sw)} y${Math.round(v*sh)}`;
-  LK.b.forEach((b,i)=>{if(!b.tag)return;const[a,c,e,f]=R[i],s=b.tag===1?hexAt(b.u,b.v):b.tag===2?pos(b.u,b.v):`${Math.round(b.w*sw)}×${Math.round(b.w*b.k*W/H*sh)}`,l=x.measureText(s).width,rt=a+e+8*U+l<W-8;say2(s,rt?a+e+7*U:a-7*U,c+f/2,rt?'left':'right')});
-  wins.forEach(([a,b,c,e],i)=>{const q=LK.win[i];say2(hexAt(q.u,q.v),a+9*U,b+16*U);say2(pos(q.u,q.v),i?a+9*U:a+c-9*U,i?b+e+14*U:b+e-15*U,i?'left':'right')})}
+  // 넓이가 비슷하도록 비율을 나눔
+  const rect=b=>{const z=b.w*K,k=Math.sqrt(b.a/b.b),a=Math.round(z*k),c=Math.round(z/k);return[Math.round(lim(b.x*W-a/2,4,W-a-4)),Math.round(lim(b.y*H-c/2,4,H-c-4)),a,c]},hop=b=>b.pu!=null&&t-b.at<.1&&!fresh;
+  const zoom=([a,b,c,e],z,dx=0,dy=0)=>{const p=c/z,q=e/z;x.drawImage(big,lim(a+c/2-p/2+dx,0,W-p),lim(b+e/2-q/2+dy,0,H-q),p,q,a,b,c,e)};
+  const jump=([a,b,c,e],s0)=>{for(let j=0;j<5;j++){const y=Math.round(e*j/5),k=Math.ceil(e/5),s=Math.round(noAt(j*31,s0)*c*.6);x.drawImage(big,lim(a+s,0,W-c),b+y,c,k,a,b+y,c,k)}};
+  const win=rect(LK.win[0]),B=LK.b.map(rect);if(hop(LK.win[0]))jump(win,Math.round(LK.win[0].at*997));else zoom(win,1.35);
+  LK.b.forEach((b,i)=>{const q=B[i];if(hop(b))jump(q,Math.round(b.at*997));else if(b.type===1)zoom(q,1.9);else if(b.type===3)zoom(q,1,(i&1?1:-1)*q[2]*.7,q[3]*.25);else if(b.type===2){x.fillStyle=b.tint?'rgba(62,128,138,.4)':'rgba(122,62,96,.42)';x.fillRect(...q)}});
+  // 가까운 상자끼리 가장 가까운 모서리를 이음
+  const all=[win,...B],cs=([a,b,c,e])=>[[a,b],[a+c,b],[a,b+e],[a+c,b+e]],node=[];x.lineWidth=Math.max(1,1.2*U);x.strokeStyle=thin;x.beginPath();
+  for(let i=1;i<all.length;i++){const near=all.slice(0,i).map((o,j)=>[Math.hypot(o[0]+o[2]/2-all[i][0]-all[i][2]/2,o[1]+o[3]/2-all[i][1]-all[i][3]/2),j]).sort((a,b)=>a[0]-b[0]);
+    for(const[,j]of near.slice(0,i%3===0?2:1)){let m=1e9,p,q;for(const a of cs(all[i]))for(const b of cs(all[j])){const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d<m){m=d;p=a;q=b}}if(m<4*U||m>K*.55)continue;x.moveTo(...p);x.lineTo(...q);node.push(p,q)}}x.stroke();
+  x.strokeStyle=line;x.lineWidth=Math.max(1,1.5*U);LK.b.forEach((b,i)=>{const[a,c,e,f]=B[i];x.strokeRect(a+.5,c+.5,e,f);if(b.type===4){x.save();x.lineWidth=Math.max(1,U);x.strokeStyle=thin;x.beginPath();x.moveTo(a,c);x.lineTo(a+e,c+f);x.moveTo(a+e,c);x.lineTo(a,c+f);x.stroke();x.restore()}});
+  x.lineWidth=Math.max(1,2*U);x.strokeRect(win[0]+.5,win[1]+.5,win[2],win[3]);
+  x.lineWidth=Math.max(1,1.3*U);node.forEach(([a,b],i)=>{x.beginPath();x.arc(a,b,3.4*U,0,7);x.fillStyle=i%3?(dark?'#fbf3f2':'#17171b'):line;x.fill();x.stroke()});
+  mono(x,15*U);x.lineJoin='round';const say2=(s,a,b)=>{x.textAlign='left';const l=x.measureText(s).width;a=lim(a,6,W-l-6);if(!free([a-4*U,b,l+8*U]))return;x.lineWidth=3.5*U;x.strokeStyle=halo;x.strokeText(s,a,b);x.fillStyle=dark?'#4a0c26':'#f8f8f4';x.fillText(s,a,b)},used=[],free=q=>!used.some(o=>q[0]<o[0]+o[2]&&o[0]<q[0]+q[2]&&Math.abs(q[1]-o[1])<17*U)&&used.push(q),pos=b=>`x${Math.round(b.x*sw)} y${Math.round(b.y*sh)}`;
+  const q=LK.win[0];say2(hexAt(q.x,q.y),win[0]+11*U,win[1]+18*U);say2(pos(q),win[0]+win[2]-x.measureText(pos(q)).width-11*U,win[1]+win[3]-17*U);
+  LK.b.forEach((b,i)=>{if(!b.tag)return;const[a,c,e,f]=B[i];say2(b.tag===1?hexAt(b.x,b.y):b.tag===2?pos(b):`${Math.round(e/W*sw)}×${Math.round(f/H*sh)}`,a+(i&1?8*U:e*.45),i%3?c+f/2:c+f+14*U)});x.lineJoin='miter'}
 // ---------- 조각 ----------
-// 새까만 바탕에 사물을 오려 두고, 그 위를 칸으로 나눠 칸마다 다르게 인쇄함(원래 색, 크림색 흑백, 남색). 칸 속 풍경은 제자리라 사물이 칸을 건너 그대로 이어짐. 구석에는 확대 창, 가장자리에는 렌즈 방울, 사이는 가는 선
+// 새까만 바탕에 사물을 오려 두고, 그 위를 칸으로 나눠 칸마다 다르게 인쇄함(원래 색, 크림색 흑백, 남색). 칸 속 풍경은 제자리라 사물이 칸을 건너 그대로 이어짐. 구석에는 확대 창, 사이는 가는 선. 칸과 창은 모두 같은 정사각 모눈(짧은 변을 여섯으로 나눔)에 맞춰 2:3, 3:4, 1:1 같은 비율만 나옴
 const cutC=mk(2,2),cutM=mk(2,2);
 function cutout(q,W,H){if(!q.who||q.o.length<64)return null;fitC(cutM,q.w,q.h);const mx=cutM.getContext('2d'),im=mx.createImageData(q.w,q.h);let n=0;for(let i=0;i<q.o.length;i++){const a=smooth(.3,.7,q.o[i]/255)*255;im.data[i*4+3]=a;n+=a}if(n<q.o.length*255*.01)return null;mx.putImageData(im,0,0);
   const x=fitC(cutC,W,H);x.globalCompositeOperation='copy';x.drawImage(big,0,0,W,H);x.globalCompositeOperation='destination-in';x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(cutM,q.dx*W,q.dy*H,W,H);x.globalCompositeOperation='source-over';return cutC}
+// 모눈 한 칸을 1로 본 칸 배치. 가운데(0,0)는 사물 자리. 왼쪽 위와 오른쪽 아래, 그리고 인쇄
+const CUTS=[[[-2,-3,1,1,'warm'],[1,-2,3,1,'navy'],[-1,1,2,3,'col']],[[-3,-2,0,1,'navy'],[0,-3,2,0,'warm'],[0,0,3,2,'col'],[-2,1,0,3,'warm']],[[-2,-3,2,0,'warm'],[0,0,3,3,'navy'],[-2,0,0,3,'col']],[[-3,-3,0,1,'navy'],[0,-2,3,0,'warm'],[0,0,2,3,'col']]];
 function shards({x,w,h,W,H,U,raw,fresh,frz,snap}){
   const q=target(fresh,frz,snap),r=rnd(LK.seed*31+5),ok=!q.none&&q!==NONE,ax=ok?lim(q.x+q.dx,.34,.66):.5,ay=ok?lim(q.y+q.dy,.33,.62):.47;LK.c=fresh||frz||!LK.c?(frz&&LK.c||[ax,ay]):[mixN(LK.c[0],ax,.08),mixN(LK.c[1],ay,.08)];
   const[cx,cy]=LK.c,s=r()<.5?-1:1,v=r()<.5?-1:1,cut=cutout(q,W,H);x.fillStyle='#0b0b0d';x.fillRect(0,0,W,H);x.globalAlpha=cut?.13:.26;x.drawImage(big,0,0,W,H);x.globalAlpha=1;if(cut)x.drawImage(cut,0,0);
@@ -84,39 +85,33 @@ function shards({x,w,h,W,H,U,raw,fresh,frz,snap}){
   // 가로로 뻗는 가는 선. 길이는 그 높이의 밝기에서 옴
   lw(1.1);x.strokeStyle=thin;x.fillStyle=line;const n=Math.round(7+r()*4),y0=cy+(v>0?-.3:.02);for(let i=0;i<n;i++){const y=(y0+i*.03)*H;if(y<H*M||y>H*(1-M))continue;const l=raw[Math.floor(lim(y/H,0,.999)*h)*w+Math.floor(lim(cx-s*.2,0,.999)*w)]/255,a=(cx-s*(.1+r()*.08))*W,b=(cx-s*(.3+l*.16+r()*.05))*W;x.beginPath();x.moveTo(a,Math.round(y));x.lineTo(b,Math.round(y));x.stroke();x.beginPath();x.arc(b,Math.round(y),2.6*U,0,7);x.fill()}
   // 제자리 칸들
-  const P=[],add=(u0,v0,u1,v1,k)=>{let a=cx+s*u0,b=cx+s*u1,c=cy+v*v0,d=cy+v*v1;if(a>b)[a,b]=[b,a];if(c>d)[c,d]=[d,c];a=Math.round(lim(a,M,1-M)*W);b=Math.round(lim(b,M,1-M)*W);c=Math.round(lim(c,M,1-M)*H);d=Math.round(lim(d,M,1-M)*H);if(b-a>W*.05&&d-c>H*.03)P.push([a,c,b-a,d-c,k])},j=()=>(r()-.5)*.04;
-  const g=.02+j(),t=.03+j(),det=S.det;
-  add(-.31+j(),-.27+j(),g,t,'navy');add(g,-.33+j(),.27+j(),-.05+j(),'warm');add(-.2+j(),t,g,.29+j(),'warm');add(g,-.05,.35+j(),.21+j(),'col');
-  if(det>=50){add(g,.21,.2+j(),.35+j(),'navy')}if(det>95)add(-.38,.12+j(),-.2,.24+j(),'col');if(det>130)add(.27,-.24+j(),.4,-.05,'navy');
-  const tone=(a,b,e,f,k)=>{x.drawImage(big,a,b,e,f,a,b,e,f);if(k==='col')return;const p=(m,c)=>{x.globalCompositeOperation=m;x.fillStyle=c;x.fillRect(a,b,e,f)};p('saturation','#808080');x.globalCompositeOperation='overlay';x.globalAlpha=k==='navy'?.75:.4;x.drawImage(x.canvas,a,b,e,f,a,b,e,f);x.globalAlpha=1;if(k==='navy'){p('multiply','#93a8d6');p('screen','#0e1c4e')}else{p('multiply','#ecdfca');p('screen','#17120f')}x.globalCompositeOperation='source-over'};
+  const m0=Math.min(W,H)*M,cu=(Math.min(W,H)-2*m0)/6,nx=Math.floor((W-2*m0)/cu+.01),ny=Math.floor((H-2*m0)/cu+.01),ox=(W-nx*cu)/2,oy=(H-ny*cu)/2,X=u=>Math.round(ox+u*cu),Yy=u=>Math.round(oy+u*cu),det=S.det;
+  const T=CUTS[Math.floor(r()*CUTS.length)].map(([a,b,c,d,k])=>[Math.min(a*s,c*s),Math.min(b*v,d*v),Math.max(a*s,c*s),Math.max(b*v,d*v),k]).slice(0,det<50?2:9);
+  const fit=(o,p,n,i)=>{const lo0=Math.min(...T.map(q=>q[i])),hi0=Math.max(...T.map(q=>q[i+2])),z=LK.g&&!fresh&&Math.abs(LK.g[i]-p)<.75?LK.g[i]:Math.round(p);return lim(z,-lo0,Math.max(-lo0,n-hi0))},gx=fit(0,(cx*W-ox)/cu,nx,0),gy=fit(0,(cy*H-oy)/cu,ny,1);LK.g=[gx,gy];
+  const cells=T.map(([a,b,c,d,k])=>[Math.max(0,gx+a),Math.max(0,gy+b),Math.min(nx,gx+c),Math.min(ny,gy+d),k]),P=cells.filter(q=>q[2]-q[0]>1&&q[3]-q[1]>1).map(([a,b,c,d,k])=>[X(a),Yy(b),X(c)-X(a),Yy(d)-Yy(b),k]);
+  const tone=(a,b,e,f,k)=>{x.drawImage(big,a,b,e,f,a,b,e,f);if(k==='col')return;const p=(m,c)=>{x.globalCompositeOperation=m;x.fillStyle=c;x.fillRect(a,b,e,f)};p('saturation','#808080');x.globalCompositeOperation='overlay';x.globalAlpha=k==='navy'?.75:.4;x.drawImage(x.canvas,a,b,e,f,a,b,e,f);x.globalAlpha=1;if(k==='navy'){p('multiply','#a7b9e2');p('screen','#0e1c4e')}else{p('multiply','#ecdfca');p('screen','#17120f')}x.globalCompositeOperation='source-over'};
   for(const p of P)tone(...p);
   // 칸 가장자리에서 밝기를 따라 흩어지는 짧은 획
   const st=Math.max(4,Math.round(11*U));for(const[a,b,e,f,k]of P){if(k==='warm')continue;for(let y=b+st;y<b+f-st;y+=st)for(let q=a+st;q<a+e-st;q+=st){const G=(Math.imul(Math.floor(q/st/5)*7349^Math.floor(y/st/3)*9151^LK.seed,2654435761)>>>0)/4294967296,z=(Math.imul(Math.floor(q/st)*3571^Math.floor(y/st)*5113^LK.seed,2654435761)>>>0)/4294967296,l=raw[Math.floor(y/H*h)*w+Math.floor(q/W*w)];if(G>.26||z>.72||l>150)continue;x.fillStyle=`rgba(244,245,240,${.5+l/400})`;x.fillRect(q,y,(l>70?6:2.4)*U,Math.max(1,1.8*U))}}
   lw(1.3);x.strokeStyle=line;for(const[a,b,e,f,k]of P)if(k==='col'||k==='navy')x.strokeRect(a+.5,b+.5,e,f);
-  // 확대 창 둘. 사물의 한 부분과 눈에 띄는 다른 한 곳
-  const Z=[],pop=(u,vv,a0,b0,tx,ty,z,k)=>{const a=Math.round(lim(u,M,1-M-a0)*W),b=Math.round(lim(vv,M,1-M-b0)*H),e=Math.round(a0*W),f=Math.round(b0*H),sw=e/z,sh=f/z;x.drawImage(big,lim(tx*W-sw/2,0,W-sw),lim(ty*H-sh/2,0,H-sh),sw,sh,a,b,e,f);lw(1.6);x.strokeStyle=line;x.strokeRect(a+.5,b+.5,e,f);Z.push([a,b,e,f,tx*W,ty*H])};
+  // 확대 창. 사물의 한 부분과 눈에 띄는 다른 한 곳. 네 구석 가운데 칸을 가장 덜 가리는 자리에 둠
+  const Z=[],busy0=cells.map(q=>q.slice(0,4)),lap=(a,b,c,d)=>busy0.reduce((n,q)=>n+Math.max(0,Math.min(c,q[2])-Math.max(a,q[0]))*Math.max(0,Math.min(d,q[3])-Math.max(b,q[1])),0);
   if(!LK.d||fresh)LK.d=spot(rnd(LK.seed+5),[{u:cx,v:cy}],24);
-  pop(s>0?M:1-M-.22,v>0?M:1-M-.19,.22,.19,cx,cy,1.9);if(det>=50)pop(s>0?1-M-.26:M,v>0?1-M-.17:M,.26,.17,LK.d[0],LK.d[1],1.7);
+  const pop=(a0,b0,tx,ty,z)=>{let o=null,l=1e9;for(const[a,b]of[[0,0],[nx-a0,0],[0,ny-b0],[nx-a0,ny-b0]]){const n=lap(a,b,a+a0,b+b0);if(n<l){l=n;o=[a,b]}}if(l>a0*b0*.5)return;busy0.push([o[0],o[1],o[0]+a0,o[1]+b0]);const a=X(o[0]),b=Yy(o[1]),e=X(o[0]+a0)-a,f=Yy(o[1]+b0)-b,sw=e/z,sh=f/z;x.drawImage(big,lim(tx*W-sw/2,0,W-sw),lim(ty*H-sh/2,0,H-sh),sw,sh,a,b,e,f);lw(1.6);x.strokeStyle=line;x.strokeRect(a+.5,b+.5,e,f);Z.push([a,b,e,f])};
+  if(det>=50)pop(2,3,cx,cy,1.8);if(det>=70)pop(r()<.5?3:2,2,LK.d[0],LK.d[1],1.7);
   // 모서리 표시와 잇는 선
-  const K=[P[0],P[1],P[3]].filter(Boolean).map(([a,b,e,f],i)=>[i===1===s>0?a+e:a,v>0===i<2?b:b+f]),bx=(X,Y,z)=>{x.strokeRect(X-z,Y-z,z*2,z*2);x.beginPath();x.moveTo(X-z,Y-z);x.lineTo(X+z,Y+z);x.moveTo(X+z,Y-z);x.lineTo(X-z,Y+z);x.stroke()};
+  const K=[P[0],P[1],P[2]].filter(Boolean).map(([a,b,e,f],i)=>[i===1===s>0?a+e:a,v>0===i<2?b:b+f]),bx=(X,Y,z)=>{x.strokeRect(X-z,Y-z,z*2,z*2);x.beginPath();x.moveTo(X-z,Y-z);x.lineTo(X+z,Y+z);x.moveTo(X+z,Y-z);x.lineTo(X-z,Y+z);x.stroke()};
   lw(1.1);x.strokeStyle=thin;x.beginPath();Z.forEach(([a,b,e,f],i)=>{const o=K[i*2%K.length];x.moveTo(a+(o[0]>a+e/2?e:0),b+(o[1]>b+f/2?f:0));x.lineTo(...o)});x.moveTo(...K[0]);x.lineTo(...K[1]);x.lineTo(...K.at(-1));x.stroke();x.strokeStyle=line;K.forEach(([a,b],i)=>bx(a,b,(i?9:13)*U));
-  x.setLineDash([8*U,7*U]);x.strokeStyle='rgba(240,241,238,.6)';x.beginPath();x.arc(cx*W+s*.16*W,cy*H-v*.2*H,.2*W,s>0?-2.4:-.2,s>0?.9:3.2);x.stroke();x.setLineDash([]);
-  // 렌즈 방울: 안쪽일수록 크게, 가장자리는 뒤집혀 비침
-  const drop=(X,Y,R0)=>{X=lim(X,R0+4,W-R0-4);Y=lim(Y,R0+4,H-R0-4);x.save();for(let i=0;i<14;i++){const k=1-i/14,R1=R0*k,z=k>.86?-2.6+(1-k)*4:1+1.1*(1-k*k);x.beginPath();x.arc(X,Y,R1,0,7);x.clip();x.translate(X,Y);x.scale(z,z);const c=R1/Math.abs(z)*1.02,a=lim(X-c,0,W-2),b=lim(Y-c,0,H-2),e=Math.min(c*2,W-a),f=Math.min(c*2,H-b);x.drawImage(big,a,b,e,f,a-X,b-Y,e,f);x.setTransform(1,0,0,1,0,0)}
-    x.restore();const l=x.createRadialGradient(X-R0*.35,Y-R0*.45,0,X,Y,R0);l.addColorStop(0,'rgba(255,255,255,.2)');l.addColorStop(.45,'rgba(255,255,255,0)');l.addColorStop(.84,'rgba(8,8,12,.05)');l.addColorStop(1,'rgba(8,8,12,.5)');x.fillStyle=l;x.beginPath();x.arc(X,Y,R0,0,7);x.fill();lw(1.2);x.strokeStyle='rgba(255,255,255,.55)';x.stroke()};
-  drop((cx+s*(.24+j()))*W,(cy-v*(.05+j()))*H,(.082+r()*.025)*W);drop((cx-s*(.19+j()))*W,(cy+v*(.2+j()))*H,(.056+r()*.02)*W);if(det>95)drop((cx-s*.05)*W,(cy-v*.3)*H,.036*W)}
+  x.setLineDash([8*U,7*U]);x.strokeStyle='rgba(240,241,238,.6)';x.beginPath();x.arc(cx*W+s*.16*W,cy*H-v*.2*H,.2*W,s>0?-2.4:-.2,s>0?.9:3.2);x.stroke();x.setLineDash([]);}
 // ---------- 청사진 ----------
-// 그리는 것은 fx.js의 cyan 셰이더. 여기서는 사진의 밝기 범위, 바탕색, 뒤집을지, 사람 윤곽을 잼. 사람은 네거티브로 뒤집지 않음
-let cyG=null;
-function cyan(a){
-  const{d,raw,w,h,fresh,frz,P}=a,inv=edgeInvert(raw,w,h,fresh,frz),G=P&&personGrid(w,h);levels(raw,fresh||frz);
-  let b=[0,0,0],k=0;for(let y=0;y<h;y+=5)for(let q=0;q<w;q+=5)if(q<w*.09||q>w*.91||y<h*.1){const p=(y*w+q)*4;b[0]+=d[p];b[1]+=d[p+1];b[2]+=d[p+2];k++}b=b.map(v=>v/k);if(!fresh&&!frz&&LK.bg)b=b.map((v,i)=>mixN(LK.bg[i],v,.1));LK.bg=b;
-  if(G){if(cyG?.length!==w*h)cyG=new Uint8Array(w*h);for(let i=0;i<w*h;i++)cyG[i]=G[i]*255}
-  const l=lo/255,u=Math.max(l+.2,hi/255);fx({...a,cy:{...(G?{o:cyG,w,h}:NONE),who:1,on:+!!G,th:inv?1:0,x:l,y:u,dx:0,dy:0,bg:b.map(v=>v/255)}})}
+// 그리는 것은 fx.js의 cyan 셰이더. 여기서는 사진의 어두운 끝과 밝은 끝만 잼
+function cyan(a){levels(a.raw,a.fresh||a.frz);const l=lo/255;fx({...a,cy:{...NONE,x:l,y:Math.max(l+.25,hi/255)}})}
 
 // ---------- 콜라주(코드 이름은 pile): 찍을 때마다 다른 칸에 다른 효과로 쌓임 ----------
 const PILE={shots:[],seed:newSeed(),base:null,key:'',max:12},pileOn=()=>!PILE.in&&!!src.pile||!PILE.in&&S.mode==='pile'&&src.k==='live'&&!faceFix;
-const PLAN=[[[.05,.27,.52,.27],[.32,.04,.31,.47],[.6,.44,.33,.3],[.05,.52,.29,.24],[.05,.72,.75,.24],[.6,.1,.35,.27],[.3,.5,.34,.26]],[[.3,.18,.65,.3],[.05,.05,.4,.3],[.08,.42,.4,.32],[.55,.4,.38,.36],[.3,.7,.65,.25],[.05,.68,.3,.22],[.62,.05,.32,.2]],[[.05,.05,.6,.28],[.48,.2,.46,.34],[.05,.38,.38,.36],[.36,.5,.36,.26],[.1,.72,.55,.23],[.62,.6,.33,.34],[.05,.28,.3,.18]]];
+// 칸 크기는 짧은 변을 여섯으로 나눈 정사각 모눈에 맞춰 4:5, 3:4, 1:1 같은 비율로만. 앞의 다섯 장은 큼직하게, 자리는 먼저 놓인 칸을 덜 가리는 곳으로
+let lot={k:''};function slot(i){const ar=PILE.ar||.75,k=PILE.seed+'|'+ar.toFixed(2);if(lot.k!==k){const r=rnd(PILE.seed*97+11),mix=a=>{for(let n=a.length-1;n>0;n--){const m=Math.floor(r()*(n+1));[a[n],a[m]]=[a[m],a[n]]}return a},H=1/ar,z=Math.min(1,H),m=z*.04,u=(z-2*m)/6,C=Math.floor((1-2*m)/u+.01),R=Math.floor((H-2*m)/u+.01),ox=(1-C*u)/2,oy=(H-R*u)/2,cov=new Float32Array(C*R),o=[];
+    for(const[a,b]of[...mix([[4,5],[3,4],[4,3],[3,4],[3,3]]),...mix([[4,3],[3,4],[3,3],[4,5],[3,4],[3,2],[2,3]])]){let l=1e9,p=null;for(let y=0;y<=R-b;y++)for(let q=0;q<=C-a;q++){let n=0;for(let j=0;j<b;j++)for(let i=0;i<a;i++)n+=cov[(y+j)*C+q+i]**2;n=n/(a*b)+r()*.22;if(n<l){l=n;p=[q,y]}}if(!p)p=[0,0];for(let j=0;j<b;j++)for(let i=0;i<a;i++)if(p[1]+j<R&&p[0]+i<C)cov[(p[1]+j)*C+p[0]+i]++;o.push([ox+p[0]*u,(oy+p[1]*u)/H,a*u,b*u/H])}lot={k,o}}return lot.o[i%lot.o.length]}
 // 칸마다 걸 효과. 인쇄 네 가지와 만든 효과 전부를 한 번씩 섞어서 돌림. 종류와 색도 무작위. 순서는 seed로 정해지므로 섞기 버튼을 누르면 모두 바뀜
 let bag={seed:-1,o:[]};const PRINTS=['film','paper','spot','navy'],pickOf=(r,a)=>a[Math.floor(r()*a.length)];
 function pileFx(i){if(bag.seed!==PILE.seed){const r=rnd(PILE.seed*57+3),o=[...PRINTS.map(k=>({print:k})),...Object.keys(PATS).map(k=>({kind:'px',pat:k,det:52})),...Object.keys(SETS).map(k=>({kind:'tx',set:k,det:k==='fine'?70:44})),...Object.keys(FACES).map(k=>({kind:'fc',face:k,det:60})),...Object.keys(LOOKS).map(k=>({kind:'lk',look:k,det:80}))];
@@ -127,15 +122,14 @@ function asFx(e,L,f){const o=S,l=LK,a=lo,z=hi,ar=AR,q=fg;S={...S,...e,ev:0,con:1
 const slotPx=(s,ar,area)=>{const W=Math.sqrt(area*ar);return[Math.max(24,Math.round(s[2]*W)),Math.max(24,Math.round(s[3]*W/ar)),W]};
 // 찍은 사진에 그 칸의 효과를 크게 걸어 둠. 사람이나 사물이 필요한 효과는 먼저 찾고 나서 그림
 async function pileMake(s,i,ar){const q=slot(i),e=pileFx(i),[w,h,W]=slotPx(q,ar,3e6);if(e.print)return print(shotPut(s.f),q,e.print,Math.round(W),Math.round(W/ar));
-  const c=mk(w,h);shotPut(s.f)(c.getContext('2d'),w,h);const me={k:'image',el:c,w,h},obj=asFx(e,LK,()=>needObj()),per=e.kind==='fc'||e.look==='xray'||e.look==='cyan';let a=null,p=null;
+  const c=mk(w,h);shotPut(s.f)(c.getContext('2d'),w,h);const me={k:'image',el:c,w,h},obj=asFx(e,LK,()=>needObj()),per=e.kind==='fc'||e.look==='xray';let a=null,p=null;
   if(obj&&await obHire())a=await obAsk(c,w/h,null,false,(x,A,B)=>x.drawImage(c,0,0,A,B));
   if(per&&await hire()&&hiredOk){await Promise.race([segWait,new Promise(f=>setTimeout(f,12000))]);if(hiredOk){const[A,B]=askSize(w/h,true);anx.drawImage(c,0,0,A,B);p=await ask(A,B,true)}}
   const out=mk(2,2),K=[src,OBJ,ob,mask,faces,seenOf,seenT,still];src=me;if(a?.r)obKeep(a,me,null,false);else if(obj)ob=false;mask=null;faces=[];
   try{asFx(e,{seed:s.seed,t:0},()=>{AR=w/h;if(p)learn(p,true);render(out,c,w,h,false,w*h,true)})}finally{[src,OBJ,ob,mask,faces,seenOf,seenT,still]=K}
   return{c:out,m:0}}
 let pileJob=null;const pileKey=(i,ar)=>[PILE.seed,i,ar.toFixed(2)].join();
-function pileReady(ar){const go=async()=>{for(let i=0;i<PILE.shots.length;i++){const s=PILE.shots[i],k=pileKey(i,ar);if(s.key===k)continue;try{const p=await pileMake(s,i,ar);if(pileKey(i,ar)!==k)return go();s.p=p}catch(e){console.warn(e);s.p??=print(shotPut(s.f),slot(i),'film',900,Math.round(900/ar))}s.key=k;PILE.key='';await new Promise(f=>setTimeout(f))}};return pileJob=(pileJob||Promise.resolve()).then(go)}
-const slot=i=>{const r=rnd(PILE.seed*97+i*13),p=PLAN[PILE.seed%3],s=i<7?p[i].slice():[0,0,.25+r()*.25,.18+r()*.2];if(i>=7){s[0]=.05+r()*(.9-s[2]);s[1]=.05+r()*(.9-s[3])}if(PILE.seed>>2&1)s[0]=1-s[0]-s[2];return s};
+function pileReady(ar){const go=async()=>{PILE.ar=ar;for(let i=0;i<PILE.shots.length;i++){const s=PILE.shots[i],k=pileKey(i,ar);if(s.key===k)continue;try{const p=await pileMake(s,i,ar);if(pileKey(i,ar)!==k)return go();s.p=p}catch(e){console.warn(e);s.p??=print(shotPut(s.f),slot(i),'film',900,Math.round(900/ar))}s.key=k;PILE.key='';await new Promise(f=>setTimeout(f))}};return pileJob=(pileJob||Promise.resolve()).then(go)}
 // 칸 하나를 인쇄한 느낌으로. 빨강만 남기는 인쇄는 색이 칸 밖으로 조금 번짐
 function print(put,s,k,W,H,z=1){
   const a=Math.round(s[2]*W*z),b=Math.round(s[3]*H*z),m=Math.round(W*z*.078),w=a+2*m,h=b+2*m,c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});put(x,w,h);const im=x.getImageData(0,0,w,h),d=im.data,hs=new Uint32Array(256);let n=0,q=0,l0=0,h0=255,md=0;
@@ -158,7 +152,7 @@ function pileNext(src0,mir,n,W,H){const s=slot(n),e=pileFx(n);if(e.print)return 
   const w=Math.max(24,Math.round(s[2]*W)),h=Math.max(24,Math.round(s[3]*H)),k=PILE.seed+'|'+n;if(k!==nextK){nextK=k;nextLK={seed:newSeed(),t:0}}const x=fitC(nextIn,w,h);x.setTransform(1,0,0,1,0,0);place(x,src0,w,h,mir);
   asFx(e,nextLK,()=>{AR=w/h;render(nextOut,nextIn,w,h,false,w*h,false)});return{c:nextOut,m:0}}
 function renderPile(cv,src0,sw,sh,mir,area,snap){
-  const ar=sw/sh,W=Math.round(Math.sqrt(area*ar)/2)*2,H=Math.round(W/ar/2)*2,U=W/720,n=PILE.shots.length,done=!!src.pile;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;
+  const ar=PILE.ar=sw/sh,W=Math.round(Math.sqrt(area*ar)/2)*2,H=Math.round(W/ar/2)*2,U=W/720,n=PILE.shots.length,done=!!src.pile;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;
   const lay=b=>{b.fillStyle='#121113';b.fillRect(0,0,W,H);PILE.shots.forEach((s,i)=>s.p&&stick(b,slot(i),s.p,W,H));if(!done&&PILE.shots.some((s,i)=>s.key!==pileKey(i,ar))&&PILE.ask!==PILE.seed+'|'+n+'|'+ar){PILE.ask=PILE.seed+'|'+n+'|'+ar;pileReady(ar)}};
   if(done)lay(x);else{const k=[W,H,PILE.seed,n,PILE.shots.at(-1)?.at].join();if(k!==PILE.key){PILE.key=k;PILE.base=PILE.base?.width===W&&PILE.base.height===H?PILE.base:mk(W,H);lay(PILE.base.getContext('2d'))}   // 이미 쌓은 사진은 한 번만 그려 둠
     x.drawImage(PILE.base,0,0);if(n<PILE.max){const s=slot(n);stick(x,s,PILE.next=pileNext(src0,mir,n,W,H),W,H)}}
@@ -174,6 +168,6 @@ function renderPile(cv,src0,sw,sh,mir,area,snap){
 function pilePush(el,w,h,mir,cropped){if(PILE.shots.length>=PILE.max)return say(`${PILE.max}장까지 쌓을 수 있어요`,2500);const k=Math.min(1,Math.sqrt(1.2e6/(w*h))),c=mk(Math.round(w*k),Math.round(h*k)),x=c.getContext('2d');if(cropped)place(x,el,c.width,c.height,mir);else x.drawImage(el,0,0,c.width,c.height);const p=cropped&&PILE.next,o=p&&mk(p.c.width,p.c.height);if(o)o.getContext('2d').drawImage(p.c,0,0);PILE.shots.push({f:c,at:new Date,seed:nextK===PILE.seed+'|'+PILE.shots.length&&nextLK.seed||newSeed(),p:o&&{c:o,m:p.m}})}
 function pileSnap(){const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);pilePush(e,w,h,src.mir,true);ui()}
 function pileDone(){if(!PILE.shots.length)return;const live=src.k==='live',[,w,h]=live?size():[0,...(sc=>sc>1?[1440,1080]:[1080,1440])($('scr').clientWidth/$('scr').clientHeight)];if(live){held=src;nap()}else drop();src={k:'image',pile:true,el:PILE.shots[0].f,w,h};develop()}
-function pileShuffle(){let s=PILE.seed;while(slot(0).join()===(PILE.was??slot(0).join())&&s===PILE.seed||PILE.seed%21===s%21)PILE.seed=newSeed();PILE.was=slot(0).join();if(src.pile)develop();else ui()}
+function pileShuffle(){const s=slot(0).join();for(let n=0;n<20&&(n===0||slot(0).join()===s);n++)PILE.seed=newSeed();if(src.pile)develop();else ui()}
 function pileUndo(){PILE.shots.pop();ui()}
 async function pileFiles(fs){for(const f of fs){if(f.type.startsWith('video'))continue;const u=URL.createObjectURL(f),i=new Image();try{i.src=u;await i.decode();pilePush(i,i.naturalWidth,i.naturalHeight)}catch{say('이 파일은 열 수 없어요',4000)}URL.revokeObjectURL(u)}if(src.k!=='live')pileDone();else ui()}

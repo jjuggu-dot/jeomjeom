@@ -1,10 +1,10 @@
-// 유리, 글리치, 블러. 종류마다 작은 셰이더 하나씩 WebGL로 그림
-const GLITCH={break:{n:'깨짐'},text:{n:'글자'},scatter:{n:'흩어짐'},scan:{n:'스캔'},tiles:{n:'바둑판'}},BLUR={dream:{n:'꿈결'},wind:{n:'바람'},flow:{n:'흐름'}};
-LOOKS.glitch={n:'글리치'};LOOKS.blur={n:'블러'};if(!LOOKS[S.look])S.look='xray';
-// 종류를 고를 수 있는 효과들. S.glass, S.glitch, S.blur에 고른 종류가 들어감
-const SUBS={glass:GLASS,glitch:GLITCH,blur:BLUR};for(const k in SUBS)if(!SUBS[k][S[k]])S[k]=Object.keys(SUBS[k])[0];
-// 사물 하나를 찾아서 거기에만 거는 종류
-const ONE=['break','text','scatter','wind','flow'],needObj=()=>S.kind==='lk'&&(S.look==='cut'||!!SUBS[S.look]&&ONE.includes(S[S.look]));
+// 블러, 글리치, 청사진. 종류마다 작은 셰이더 하나씩 WebGL로 그림
+const GLITCH={text:{n:'글자'},scan:{n:'스캔'},tiles:{n:'바둑판'}},BLUR={dream:{n:'꿈결'},frost:{n:'서리'},flower:{n:'꽃무늬'},strip:{n:'세로 띠'}};
+LOOKS.glitch={n:'글리치'};LOOKS.blur={n:'블러'};if(S.look==='glass'){S.look='blur';S.blur=S.glass}if(!LOOKS[S.look])S.look='xray';   // 예전에 유리를 쓰던 사람은 블러로
+// 종류를 고를 수 있는 효과들. S.glitch, S.blur에 고른 종류가 들어감
+const SUBS={glitch:GLITCH,blur:BLUR};for(const k in SUBS)if(!SUBS[k][S[k]])S[k]=Object.keys(SUBS[k])[0];
+// 사물 하나를 찾아서 거기에만 거는 것: 조각, 잔상, 글리치의 글자
+const ONE=['text'],needObj=()=>S.kind==='lk'&&(S.look==='cut'||S.look==='trail'||!!SUBS[S.look]&&ONE.includes(S[S.look]));
 // ---------- 셰이더 ----------
 // C 기본 칸 크기(픽셀), U 화면 720픽셀 기준의 1픽셀, Z 무늬 배율, tk 뚝뚝 끊기며 바뀌는 시간, t 이어지는 시간, ctr 사물의 가운데, off 윤곽을 딴 뒤 사물이 움직인 만큼
 const FXH=`precision highp float;varying vec2 v;uniform sampler2D img,soft,near,mid,abc;uniform vec2 size,sst,ctr,off;uniform vec3 bgc;uniform float U,Z,C,seed,tk,t,th,who;
@@ -21,24 +21,25 @@ vec3 Rf(vec2 o,float r){vec3 s=vec3(0.);vec2 a=v+o*1.035/size,b=v+o/size,e=v+o*.
 void main(){vec2 p=v*size;vec3 c;
 `;
 const FXS={
-// 청사진: 빛이 몸을 통과해 찍힌 것처럼. 바탕은 거의 검은 남색, 면은 속이 비치고, 가장자리와 결은 빛나고, 가장 짙은 곳은 따뜻한 아이보리. 안개 같은 바탕의 명암도 그 사진에서 나옴
-// ctr 어두운 끝과 밝은 끝, th 뒤집기(밝은 배경), who 사람 윤곽이 있는지, near 사람 윤곽
+// 잔상: 까만 바탕에 사물만 남김. 사물은 얇은 가로줄로 나뉘고 줄마다 작은 벽돌로 끊겨 윤곽이 들쭉날쭉함. 뒤로는 사물을 비스듬히 가른 선의 색이 화면 끝까지 길게 늘어남
+// d 늘어나는 방향, n 그와 직각, b 선 위의 자리. 벽돌은 가운데의 색을 거의 그대로 쓰고 가장자리로 갈수록 틈이 짙고 줄이 더 어긋남
+trail:`
+ float sg=h1(vec2(7.,3.))>.5?1.:-1.;vec2 d=normalize(vec2(.8*sg,.6)),n=vec2(-d.y,d.x),o=ctr*size,e=p-o;float a=dot(e,d),b=dot(e,n),fw=smoothstep(-40.*U,40.*U,a);
+ vec3 s=vec3(0.);float al=0.;for(int i=0;i<5;i++){float f=float(i)-2.;vec2 z=(o+n*(b+f*1.7*U)+d*(mix(-70.,55.,fw)+(vn(vec2(b/(26.*U),3.))-.5)*90.)*U)/size;float k=sub(z);s+=mix(I(z),M(z),.35)*k;al+=k;}
+ s/=max(al,.01);al=smoothstep(.15,.8,al/5.);float silk=.72+.5*vn(vec2(b/(11.*U),9.))+.28*pow(vn(vec2(b/(30.*U),2.)),3.);s=mix(vec3(dot(s,Y)),s,1.08)*silk*mix(.62,.95,fw)*(1.-.25*smoothstep(.2,1.1,abs(a)/size.y));
+ c=mix(vec3(.022,.021,.026),s,al);
+ float rh=11.*Z,r=floor(p.y/rh),cy=(r+.5)*rh,in_=0.;for(int i=0;i<8;i++){float z=float(i)*.785;in_+=sub(v+vec2(cos(z),sin(z))*34.*Z/size);}in_/=8.;float ed=1.-smoothstep(.45,1.,in_);
+ float sh=(h1(vec2(r,4.))-.5)*(7.+30.*ed)*Z,bw=(12.+16.*h1(vec2(r,8.)))*Z,x=p.x+h1(vec2(r,2.))*bw+sh,i=floor(x/bw),cx=(i+.5)*bw-h1(vec2(r,2.))*bw-sh;
+ float on=step(.5,sub(vec2(cx,cy)/size)),j=h1(vec2(i,r));vec2 u=vec2(mix(cx,p.x,.4)+sh*.5+(j-.5)*9.*Z,mix(cy,p.y,.6))/size;vec3 q=mix(I(u),M(u),.25);q*=.9+.2*h1(vec2(i,r+50.));q=1.-(1.-q)*(1.-step(.9,j)*.2);
+ float g=abs(fract(p.y/rh)-.5)*2.,gap=smoothstep(1.-2.6*U/rh,1.,g);q*=1.-gap*mix(.3,.78,ed);c=mix(c,q,on);`,
+// 청사진: 시아노타입이 만들어지는 순서를 그대로 계산함
+// 1 사진으로 네거티브를 만듦(밝은 곳일수록 짙음) 2 종이에 대고 햇빛을 쬠. 네거티브가 옅은 곳으로 빛이 많이 지나감 3 빛을 받은 만큼 철염이 프러시안 블루로 바뀌고, 많이 바뀔수록 더디게 바뀜
+// 4 물에 씻으면 빛을 못 받은 곳은 종이색으로 남음 5 염료는 빨강을 가장 많이, 파랑을 가장 적게 삼키므로 옅으면 하늘빛, 짙으면 남색. ctr은 사진의 어두운 끝과 밝은 끝
 cyan:`
- float A=mix(.75,1.35,clamp((1./Z*U-.35)/1.6,0.,1.)),pn=who*smoothstep(.35,.95,texture2D(near,v).r);
- #define T(q) clamp((dot(q,Y)-ctr.x)/(ctr.y-ctr.x),0.,1.)
- #define F(q) min(1.,dot(abs(q-bgc),vec3(1.))*.8)
- #define D(q) smoothstep(.1,1.05,mix(T(q),1.-T(q),th)*.66+F(q)*.46)
- vec3 i=I(v),m=M(v),s=B(v);float e=1.5*U,E=5.*U;
- float a=dot(I(v+vec2(e,0.)/size)-I(v-vec2(e,0.)/size),Y),b=dot(I(v+vec2(0.,e)/size)-I(v-vec2(0.,e)/size),Y),a2=dot(M(v+vec2(E,0.)/size)-M(v-vec2(E,0.)/size),Y),b2=dot(M(v+vec2(0.,E)/size)-M(v-vec2(0.,E)/size),Y);
- float rim=smoothstep(.05,.55,length(vec2(a2,b2))*1.5),vein=smoothstep(.02,.4,length(vec2(a,b)))*A,fine=dot(i-m,Y)*mix(1.,-1.,th*(1.-pn));
- float t=mix(D(mix(i,m,.5)),smoothstep(.04,.95,T(mix(i,m,.3))),pn),gl=0.,W=0.,jj=(h1(floor(p))-.5)*1.6,lf=dot(i-s,Y)*mix(1.,-1.,th*(1.-pn));
- for(int k=0;k<18;k++){float f=float(k)+.5,z=f*2.4+jj,r=sqrt(f/18.);vec2 o=v+vec2(cos(z),sin(z))*r*84.*U/size;vec3 q=mix(M(o),texture2D(soft,k01(o)).rgb,step(.4,r));float d=mix(D(q),smoothstep(.1,.95,T(q)),pn);gl+=d*d*(1.2-r);W+=1.2-r;}gl/=W;
- float body=t*mix(.6,.8,pn)+t*t*t*.2,x=body*clamp(.9+lf*1.5,.46,1.2)+(rim*.2+vein*.2)*(.3+.7*t)+fine*.75*A*(.35+t);x+=gl*.55*(1.-x)*(1.-.62*t);
- float fog=mix(T(s),1.-T(s),th);fog=smoothstep(.1,1.,fog)*(1.-pn);
- x=clamp(x,0.,1.);
- c=mix(vec3(.022,.05,.105),vec3(.075,.17,.315),smoothstep(0.,.24,x));c=mix(c,vec3(.2,.38,.56),smoothstep(.2,.46,x));c=mix(c,vec3(.52,.69,.78),smoothstep(.42,.7,x));c=mix(c,vec3(.86,.9,.86),smoothstep(.66,.88,x));c=mix(c,vec3(1.,.95,.87),smoothstep(.84,1.,x));
- c+=vec3(.19,.21,.235)*fog*(1.-smoothstep(.05,.6,x))*.85;
- float w=clamp((m.r-m.b)*1.6,-1.,1.),md=smoothstep(.12,.45,x)*(1.-smoothstep(.6,.95,x));c+=vec3(.05,-.015,.045)*w*md+vec3(-.02,.03,.0)*(1.-abs(w))*md;`,
+ float f=1.1*U;vec3 q=I(v)*.4+(I(v+vec2(f,0.)/size)+I(v-vec2(f,0.)/size)+I(v+vec2(0.,f)/size)+I(v-vec2(0.,f)/size))*.15;
+ float l=pow(dot(pow(q,vec3(2.2)),vec3(.24,.6,.16)),1./2.2),t=clamp((l-ctr.x)/(ctr.y-ctr.x),0.,1.);t=clamp(t+dot(I(v)-M(v),Y)*mix(.25,.9,clamp((U/Z-.35)/1.6,0.,1.)),0.,1.);
+ float neg=.02+t*1.5,sun=3.4*pow(10.,-neg),coat=1.+(vn(p/(210.*U))-.5)*.16+(h1(floor(p/max(1.,1.2*U)))-.5)*.17,blue=1.-exp(-sun*coat);
+ c=pow(pow(vec3(.957,.945,.902),vec3(2.2))*pow(vec3(10.),-blue*vec3(2.25,1.5,.84)),vec3(1./2.2));`,
 // 뿌연 유리. 화면 전체가 고르게 뿌옇게 퍼짐. 불빛은 조금 더 크게 번지고, 형태는 알아보일 만큼만 흐림. 무늬를 덧칠하지 않음
 frost:`
  float R=27.*Z,j=(h1(floor(p/max(1.,1.3*U))+.5)-.5)*2.6,W=0.;c=vec3(0.);
@@ -55,54 +56,18 @@ flower:`
   float dt=1e3;for(int j=0;j<6;j++){float z=float(j)*1.0472+.5236;dt=min(dt,length(m-vec2(cos(z),sin(z))*.5774));}t2*=smoothstep(.06,.13,dt);
   vec2 o=t2*s*.41;vec3 q=mix(I(vv+o/size),M(vv+o/size),.6),fr=B(v+t2*vec2(230.,270.)*U/size);q*=clamp(1.+(dot(fr,Y)-dot(bs,Y))/(dot(bs,Y)+.2)*.36*vis,.76,1.35);q*=1.+.04*vis*dot(t2,vec2(-.5,-.8));c+=q;}
  c/=6.;c=mix(c,I(v)*.45+M(v)*.55,.16+.3*(1.-vis));`,
-// 타일: 네모 유리 블록. 가운데는 맑고, 두꺼운 테두리가 옆 풍경을 끌어와 은은하게 빛남. 칸이 작아질수록 물결이 섞인 망입 유리에 가까워짐
-tile:`
- float s=66.*Z,fine=1.-smoothstep(26.*U,58.*U,s),vis=.35+.65*smoothstep(.28,.72,vn(p/(s*3.1)+2.));c=vec3(0.);vec3 bs=B(v);float lb=dot(bs,Y);
- for(int t_=0;t_<6;t_++){float z0=float(t_),za=z0*2.4;vec2 pp=p+vec2(cos(za),sin(za))*sqrt(z0/5.)*(1.2*U+s*.09),vv=pp/size,q=pp/s;q+=(vec2(vn(q*1.1+2.),vn(q*1.1+7.))-.5)*mix(.09,.16,fine);vec2 i=floor(q),n=(q-i-.5)*2.,r=vec2(h1(i),h1(i+9.))-.5,an=abs(n),sg=sign(n);
-  float bw=.3+.1*r.x+.08*(vn(q*2.1+4.)-.5),mx=pow(pow(an.x,9.)+pow(an.y,9.),1./9.),x=clamp((mx-1.+bw)/bw,0.,1.),wx=smoothstep(-.12,.12,an.x-an.y);vec2 d=vec2(sg.x*wx,sg.y*(1.-wx));
-  vec2 o=n*s*.2+r*s*.95;vec3 a_=mix(I(vv+o/size),M(vv+o/size),.4+.3*fine);
-  float far=mix(-1.1,1.9,smoothstep(.0,.95,x));vec2 eo=d*s*(far+r.y*.7)+n*s*.2;vec3 e_=M(vv+eo/size),fr=B(v+(d*150.+r*150.)*U/size);e_=e_*.6+mix(bs,fr,.5)*.4;e_*=clamp(1.+(dot(fr,Y)-lb)*.8*vis,.8,1.28);
-  vec3 h_=M(vv+(d*s*2.1+r*s)/size),k_=M(vv-(d*s*2.)/size);h_=dot(h_,Y)>dot(k_,Y)?h_:k_;h_=mix(h_,vec3(dot(h_,Y)),.25)*1.05+.02;
-  float l1=exp(-pow((x-.2)/.2,2.))*h1(i+d*3.+5.),l2=exp(-pow((x-.85)/.2,2.))*(.4+.6*h1(i+d*5.+1.));e_=mix(e_,h_,(l1*.32+l2*.3)*vis);e_*=1.-.04*vis*exp(-pow((x-.5)/.2,2.));
-  c+=mix(a_,e_,smoothstep(0.,.35,x)*(.35+.4*vis));}
- c/=6.;c=mix(c,I(v)*.4+M(v)*.6,.1+.2*fine+.14*(1.-vis));`,
-// 매끄러운 물결 유리
-wave:`
- float T=168.*Z,w=sin(p.y/T*.62+seed)*T*.55+sin(p.y/T*.27+seed*2.)*T*.7,h=6.2832*(p.x+w)/T,k=cos(h);vec2 n=normalize(vec2(1.,(cos(p.y/T*.62+seed)*.34+cos(p.y/T*.27+seed*2.)*.19)));
- vec2 o=n*sin(h)*T*.118;c=(I(v+o/size)*2.+I(v+(o+n*1.5*Z)/size)+I(v+(o-n*1.5*Z)/size))*.25;c*=.97+.07*k;c+=B(v)*.1*smoothstep(.2,1.,k);`,
 // 세로 띠: 가느다란 골이 촘촘한 유리. 뒤는 부드럽게 퍼지고, 골마다 좁게 눌린 풍경이 되풀이돼 불빛이 줄지어 보임
 strip:`
  float w=21.*Z,vis=.3+.7*smoothstep(.25,.75,vn(p/vec2(w*9.,w*26.)+3.)),W=0.;c=vec3(0.);vec3 bs=B(v);
  for(int j=0;j<12;j++){float g=float(j)+.5,k=g*2.4,r=sqrt(g/12.),x=p.x+(fract(g*.618)-.5)*(w*.62+1.5*U);x+=(vn(vec2(x/(w*3.3),p.y/(w*60.))+1.)-.5)*w*1.1;float s=x/w,i=floor(s),f=(s-i-.5)*2.;f=sin(f*1.5708)*.75+f*.25;
   float ox=f*w*(1.1+.8*f*f)*(.8+.4*h1(vec2(i,8.)))+(h1(vec2(i,3.))-.5)*w*.5;vec2 u=v+vec2(ox+cos(k)*r*w*.7,sin(k)*r*6.*Z)/size;vec3 q=M(u);q+=(B(v+vec2(-f*130.*U,0.)/size)-bs)*.2*vis;q*=1.-.05*vis*f;float z=.3+max(dot(q,Y),0.)*1.2;c+=q*z;W+=z;}
  c/=W;c=mix(c,M(v)*.8+bs*.2,.15+.25*(1.-vis));`,
-// 사물 둘레가 사진의 색으로 깨져 나감
-break:`
- float on=sub(v);c=I(v);
- for(int j=0;j<5;j++){float f=float(j);vec2 g=(j==0?vec2(4.6,2.1):j==1?vec2(2.5,1.):j==2?vec2(1.4,.5):j==3?vec2(3.2,.2):vec2(.8,.3))*C;float T=floor(tk*.5+f*.7),s=h1(vec2(floor(p.y/g.y),f*7.+T*.37));vec2 q=vec2(p.x/g.x+s,p.y/g.y),i=floor(q),m=vec2((i.x+.5-s)*g.x,(i.y+.5)*g.y)/size;
-  float a=h1(i+vec2(f*17.+T*3.1,f*5.)),b=h1(i+vec2(f*9.+T*1.7,31.)),e=h1(i+vec2(3.+f,T*2.3+11.)),sg=ctr.x>m.x?1.:-1.,hx=-1.,hy=-1.,dx=0.,dy=0.;
-  for(int k=0;k<7;k++){float d=float(k)*.045;if(hx<0.&&sub(vec2(m.x+sg*d,m.y))>.5){hx=m.x+sg*d;dx=d;}if(hy<0.&&sub(vec2(m.x,m.y-d*.6))>.5){hy=m.y-d*.6;dy=d;}}
-  bool side=hx>=0.&&(hy<0.||dx<=dy);float D=side?dx:dy;if((hx<0.&&hy<0.)||D<.01){continue;}
-  if(a>.95*exp(-D*7.5))continue;
-  if(on>.5)continue;
-  if(b<.36)c=side?I(vec2(hx+sg*(.012+.05*e),v.y)):I(vec2(v.x,hy-.012-.04*e));
-  else if(b<.58)c=M(side?vec2(hx+sg*(.02+.16*e),m.y):vec2(m.x,hy-.02-.1*e));
-  else if(b<.78)c=I(v+(side?vec2(sg*(dx+.06+.05*e),0.):vec2(0.,-dy*.6-.05-.04*e)));
-  else{float l=floor((side?p.x:p.x)/(5.*U));vec2 z=ctr+(vec2(h1(vec2(l,i.y)),h1(vec2(l,i.y+3.)))-.5)*vec2(.5,.4);c=sub(z)>.5?M(z):M(vec2(h1(vec2(l,5.)),h1(vec2(l,8.))));}
-  c=mix(vec3(dot(c,Y)),c,1.22);}`,
 // 사물을 통째로 글자로 덮음. 글자는 그 자리의 사물 색, 글자 사이는 같은 색을 어둡게 해서 무엇인지 알아보이게 함. 배경은 사진 그대로
 text:`
  vec2 g=vec2(C*.31,C*.52);float r=floor(p.y/g.y),jp=h1(vec2(r,floor(tk*.5))),sh=jp>.9?floor((h1(vec2(r,tk))-.5)*9.):0.;vec2 i=vec2(floor(p.x/g.x),r),f=vec2(fract(p.x/g.x),fract(p.y/g.y)),z=(vec2(i.x-sh,r)+.5)*g/size;
  float on=step(.5,sub(z)),n=max(sub(v),on);vec3 o=M(z);vec3 y=mix(M(v),B(v),.25);c=mix(I(v),mix(vec3(dot(y,Y)),y,1.15)*.5,n);
  float l=dot(o,Y),k=clamp(floor((.2+.8*smoothstep(.03,.85,l))*52.+(h1(i+floor(tk*.5+h1(i+6.)*7.)*3.)-.5)*20.),6.,63.),a=texture2D(abc,vec2((mod(k,16.)+f.x)/16.,(floor(k/16.)+f.y)/4.)).r;
  vec3 q=mix(vec3(l),o,1.3);q=q*(1.22+.25*(1.-l))+.05+.13*(1.-smoothstep(0.,.35,l));c=mix(c,q,a*on);`,
-// 사물의 한쪽 가장자리가 네모 조각이 되어 날아감. 빠져나간 자리는 옆 배경으로 메움
-scatter:`
- float s=C*.62;vec2 i=floor(p/s),dir=normalize(vec2(mod(seed,2.)<1.?1.:-1.,-.38));c=I(v);float T=floor(tk*.4),me=sub((i+.5)*s/size),dep=99.;vec2 out_=v;
- for(int j=1;j<9;j++){if(dep>50.&&sub(((i+.5)+dir*float(j))*s/size)<.3){dep=float(j);out_=((i+.5)+dir*(float(j)+1.2))*s/size;}}
- if(me>.5&&dep<50.&&h1(i+T)<.95*exp(-(dep-1.)*.42)){vec3 b=M(vec2(out_.x,v.y));c=sub(vec2(out_.x,v.y))<.3?b:M(out_);c=mix(c,h1(i+31.)<.3?M((i+.5)*s/size)*(.85+.3*h1(i+2.)):c,1.);}
- float hit=0.;if(me<.5)c=mix(c,M(v+dir*C*.5/size),sub(v));
- for(int j=0;j<12;j++){float f=float(j);if(hit>.5||me>.5)continue;vec2 q=i-floor(dir*(f*1.1+1.)+.5);q.y+=floor((h1(i+f*3.)-.5)*(f*.55+1.));vec2 z=(q+.5)*s/size;if(sub(z)>.5&&sub(z+dir*s*4./size)<.5&&h1(i*1.7+vec2(f*13.,T))<.42*exp(-f*.17)){c=M(z)*(.86+.28*h1(i+9.));hit=1.;}}`,
 // 가운데 한 군데만 스캐너에서 밀린 것처럼
 scan:`
  float Y0=.5,H=.17,y=(v.y-Y0)/H,g=1.-smoothstep(.62,1.,abs(y));if(g<=0.){c=I(v);}else{float k=v.y*size.y/C,j=vn(vec2(k*.95,t*.7)),jj=vn(vec2(k*3.,7.));
@@ -115,17 +80,7 @@ tiles:`
 dream:`
  vec3 s=vec3(0.),z=s;float W=0.;for(int i=0;i<24;i++){float f=float(i)+.5,a=f*2.4,r=sqrt(f/24.);vec2 d=vec2(cos(a),sin(a))*r/size;vec3 q=M(v+d*C*1.9);float k=smoothstep(.22,.9,dot(q,Y))*(1.2-r);z+=q*k;if(i<12)s+=M(v+d*C*.75);}
  s/=12.;z/=24.;c=mix(I(v),s,.62);c=1.-(1.-c)*(1.-s*s*.2);c=1.-(1.-c)*(1.-z*.72);c=mix(vec3(dot(c,Y)),c,1.1);`,
-// 사물이 바람에 쓸리듯 한쪽으로 번짐
-wind:`
- float on=sub(v),a=(mod(seed,2.)<1.?-.5:3.64)+(vn(p/(C*8.)+t*.12)-.5)*1.1,L=C*5.4*(.6+.8*vn(p/(C*2.4)+9.));vec2 d=vec2(cos(a),sin(a)),nn=vec2(-d.y,d.x);vec3 s=vec3(0.);float w=0.,W=0.;
- for(int i=0;i<30;i++){float f=float(i)/29.,k=1.-f*.86;vec2 u=v-(d*L*(f-.08)+nn*L*f*f*.3)/size;float q=sub(u)*k;s+=M(u)*q;w+=q;W+=k;}
- float A=smoothstep(0.,.62,w/W);s/=max(w,.01);c=I(v);c=mix(c,s,A*mix(1.,.62,on));`,
-// 사물의 색이 옆으로 길게 흘러나감
-flow:`
- float dr=mod(seed,2.)<1.?1.:-1.,on=sub(v),ac=0.,d0=1.;vec3 s=vec3(0.);
- float jt=h1(p+.5);for(int i=0;i<56;i++){float f=(float(i)+jt)/56.,x=f*f*.75+f*.15;vec2 u=v+vec2(dr*x,(sin(x*6.+v.y*7.+t*.5+seed)*.6+sin(v.y*15.+seed)*.25)*C*.6/size.y*smoothstep(0.,.3,x));if(u.x<0.||u.x>1.)break;float k=sub(u)*(1.-ac)*.16;if(k>.025&&d0>.99)d0=x;s+=M(u)*k;ac+=k;}
- vec3 z=s/max(ac,.001);z=mix(z,z*(.88+.3*cos(6.283*(v.y*2.2+vec3(0.,.33,.62)))),.3);float A=smoothstep(.05,.7,ac)*(1.-smoothstep(.25,.9,d0));
- float in_=sub(v-vec2(dr*C*2.2/size.x,0.));c=mix(I(v),z,A*mix(1.,(1.-in_)*.85,on));`};
+};
 const fxP={};let fxG=null;
 function fxProg(G,k){if(fxG!==G){fxG=G;for(const i in fxP)delete fxP[i]}if(fxP[k])return fxP[k];const{g}=G,p=g.createProgram();
   for(const[t,s]of[[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FXH+FXS[k]+'\n gl_FragColor=vec4(clamp(c,0.,1.),1.);}']]){const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS)&&!g.isContextLost())throw Error(k+' '+g.getShaderInfoLog(o));g.attachShader(p,o)}
@@ -168,7 +123,7 @@ function drift(o){const{gw,gh,L}=LK;if(o.none)return;if(!o.L||o.L.length!==L.len
 function guess(fresh,frz){const{gw,gh}=LK,b=edgeTone(),n=nearMap(fresh,frz);let q=0,cx=0,cy=0,s=0;for(let i=0;i<gw*gh;i++)q+=n[i*4];const th=lim(q/(gw*gh*255)*.95,.13,.5);for(let y=0,i=0;y<gh;y++)for(let x=0;x<gw;x++,i++){const v=Math.max(0,n[i*4]/255-th);cx+=x/gw*v;cy+=y/gh*v;s+=v}
   return{o:n,w:gw,h:gh,who:0,th,x:s?cx/s:.5,y:s?cy/s:.5,dx:0,dy:0,bg:b.map(v=>v/255)}}
 const NONE={o:new Uint8Array(4),w:2,h:2,who:1,th:.5,x:.5,y:.5,dx:0,dy:0};
-function target(fresh,frz,snap){if(!needObj())return NONE;if(faceFix||ob===false)return guess(fresh,frz);if(!snap&&!conv)obLive();if(OBJ?.src!==src)return NONE;if(src.k!=='image')drift(OBJ);return{...OBJ,who:1,th:.5}}
+function target(fresh,frz,snap){if(!needObj())return NONE;if(faceFix||ob===false)return guess(fresh,frz);if(!snap&&!conv)obLive();if(OBJ?.src!==src||OBJ.none&&S.look==='trail')return S.look==='trail'?guess(fresh,frz):NONE;if(src.k!=='image')drift(OBJ);return{...OBJ,who:1,th:.5}}
 function fx({x,W,H,U,fresh,frz,snap,cy}){
   const k=SUBS[S.look]?S[S.look]:S.look,G=glassGL();if(!G)return x.drawImage(big,0,0,W,H);const{c,g}=G,{p,u}=fxProg(G,k);g.useProgram(p);if(c.width!==W||c.height!==H){c.width=W;c.height=H;g.viewport(0,0,W,H)}
   const w=Math.round(W/3),h=Math.round(H/3),w2=Math.max(4,Math.round(W/16)),h2=Math.max(4,Math.round(H/16)),m=fitC(softC,w,h),a=fitC(softA,w2*2,h2*2),b=fitC(softB,w2,h2);m.drawImage(big,0,0,w,h);a.drawImage(softC,0,0,w2*2,h2*2);b.drawImage(softA,0,0,w2,h2);

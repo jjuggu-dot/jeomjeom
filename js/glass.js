@@ -1,6 +1,4 @@
-// 유리 종류 이름, 그리고 fx.js가 쓰는 그래픽 칩(WebGL) 준비와 배경 찾기
-const GLASS={frost:{n:'서리'},flower:{n:'꽃무늬'},tile:{n:'타일'},wave:{n:'물결'},strip:{n:'세로 띠'}};
-LOOKS.glass={n:'유리'};
+// fx.js가 쓰는 그래픽 칩(WebGL) 준비와 배경 찾기
 const VS='attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
 let GL=null;
 function glassGL(){if(GL&&!GL.g.isContextLost())return GL;const c=mk(2,2),g=c.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});if(!g)return null;
