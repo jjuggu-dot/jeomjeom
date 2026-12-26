@@ -92,14 +92,12 @@ function tile(box,v,name,o,pic=ball){
   const b=document.createElement('button'),c=mk(2,2),l=document.createElement('span'),keepS=S,keepL=LK,keepF=faces,a=lo,z=hi;LK={seed:7,t:0};b.className='tile';b.dataset.v=v;l.textContent=name;b.append(c,l);$(box).append(b);
   S={...S,con:115,star:false,ev:0,hue:0,...o};if(o.col)S.colF=o.col;faceFix=[{x:.5,y:.5,s:.52}];render(c,pic,112,112,false,112*112,true);faceFix=null;faces=keepF;S=keepS;LK=keepL;lo=a;hi=z;return c}
 // 효과 목록. 같은 점무늬 공이 효과마다 어떻게 변하는지 보여 줌(assets/fx.png에 BALLS 순서로 한 줄). 인물 효과만 아이콘
-const BALLS=['check','bayer','basic','fine','han','num','code','own','xray','cut','cyan','glass','glitch','blur'];
-function fxTile(v,name){const k=v.split(':')[1],n=BALLS.indexOf(k),b=document.createElement('button'),i=document.createElement('i'),l=document.createElement('span');b.className='tile';b.dataset.v=v;
-  if(n<0)i.innerHTML=pix(FXI[k].split('/'),2);else i.style.cssText=`background:url(assets/fx.png) ${-66*n}px 0/${66*BALLS.length}px 66px`;l.textContent=name;b.append(i,l);$('sets').append(b)}
+const BALLS=['check','bayer','basic','fine','han','num','code','own','xray','cut','cyan','glass','glitch','blur',
+  'frost','flower','tile','wave','strip','break','text','scatter','scan','tiles','dream','wind','flow'];   // 둘째 줄은 유리, 글리치, 블러의 종류
+function fxTile(v,name,box='sets'){const k=v.split(':')[1],n=BALLS.indexOf(k),b=document.createElement('button'),i=document.createElement('i'),l=document.createElement('span');b.className='tile';b.dataset.v=v;
+  if(n<0)i.innerHTML=pix(FXI[k].split('/'),2);else i.style.cssText=`background:url(assets/fx.png?v=2) ${-66*n}px 0/${66*BALLS.length}px 66px`;l.textContent=name;b.append(i,l);$(box).append(b)}
 for(const[p,o]of[['pat',PATS],['set',SETS],['face',FACES],['look',LOOKS]])for(const[k,v]of Object.entries(o))fxTile(p+':'+k,v.n);
-// 효과 종류 타일에는 꽃 그림
-const bloom=mk(112,112);{const x=bloom.getContext('2d');x.fillStyle='#14181c';x.fillRect(0,0,112,112);x.strokeStyle='#5f8a5a';x.lineWidth=5;x.beginPath();x.moveTo(56,56);x.quadraticCurveTo(62,88,52,112);x.stroke();for(let i=0;i<7;i++){x.save();x.translate(56,50);x.rotate(i*Math.PI*2/7);const g=x.createLinearGradient(0,0,0,-42);g.addColorStop(0,'#d8567c');g.addColorStop(1,'#ffd3dc');x.fillStyle=g;x.beginPath();x.ellipse(0,-24,12,20,0,0,7);x.fill();x.restore()}x.fillStyle='#ffc94d';x.beginPath();x.arc(56,50,9,0,7);x.fill()}
-// 종류 타일은 그 효과를 처음 고를 때 만듦. 켤 때 한꺼번에 만들면 시작이 느려짐
-const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;for(const[k,v]of Object.entries(SUBS[look]))tile('kinds',look+':'+k,v.n,{kind:'lk',look,[look]:k,det:80,mode:'photo'},bloom)}
+const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;for(const[k,v]of Object.entries(SUBS[look]))fxTile(look+':'+k,v.n,'kinds')}
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
 for(const i of['sets','kinds','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');if(k!=='col')autoFc=false;
   pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
