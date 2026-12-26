@@ -41,8 +41,8 @@ function renderLook(cv,src0,sw,sh,mir,area,snap){
   const[w,h]=grid(sw,sh,area),W=w*3,H=h*3,{im,L:raw}=sample(src0,w,h,mir),d=im.data,still=snap&&src.k!=='video'&&!faceFix,frz=still&&held&&LK.src===held,fresh=snap&&!frz||!frz&&(LK.src!==src||LK.look!==S.look);
   const now=performance.now(),dt=conv?1/30:lim((now-lkT)/1000,0,.2);lkT=now;if(!frz){LK.t+=dt;LK.src=src;LK.look=S.look}
   const[P]=SUBS[S.look]?[null]:people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
-  const plain=S.look==='cyan';if(!plain)scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
-  const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh,P};if(!plain&&(S.ev||S.con!==115))tune(big);
+  scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
+  const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh,P};if(S.ev||S.con!==115)tune(big);
   (SUBS[S.look]?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look])grain(x,W,H);return()=>''}
 // ---------- 추적 ----------
 // 화면은 투명한 뼈대로. 작은 상자들은 윤곽과 움직이는 곳에 붙어 따라다니다가 순간순간 다른 곳으로 튐. 글자는 그 자리의 실제 좌표(원본 픽셀)와 색 코드
@@ -83,21 +83,14 @@ function shards({x,w,h,W,H,U,d,raw,fresh,frz}){
   for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const l=raw[Math.floor((j+.5)/ny*h)*w+Math.floor((i+.5)/nx*w)],f=1.25-Math.hypot((i/nx-cx)*1.25,j/ny-cy)*2.1;if(f<=0||Math.abs(l-av)/70*f+f*.18<(Math.imul(i*7349^j*9151^LK.seed,2654435761)>>>0)/4294967296)continue;const z=Math.max(1,Math.round((l>av?5:3)*U));x.fillRect(i*st+st*.4,j*st+st*.4,z,z)}
   for(const[u,v,a0,b0,k,dx,dy]of R){const a=Math.round(u*W),b=Math.round(v*H),e=Math.round(a0*W),f=Math.round(b0*H),sw=e/k,sh=f/k,X=lim(a+e/2-dx*W/k-sw/2,0,W-sw),Y=lim(b+f/2-dy*H/k-sh/2,0,H-sh);x.drawImage(big,X,Y,sw,sh,a,b,e,f);
     x.strokeStyle='rgba(240,243,245,.85)';x.lineWidth=Math.max(1,1.5*U);x.strokeRect(a,b,e,f);const z=4*U;for(const[m,o]of[[a,b],[a+e,b],[a,b+f],[a+e,b+f]]){x.fillStyle='#050506';x.fillRect(m-z,o-z,z*2,z*2);x.strokeRect(m-z,o-z,z*2,z*2)}}}
-// ---------- 청사진 (시아노타입) ----------
-// 바탕은 깊은 파랑, 그 위의 것은 하얗게 비침. 사람은 네거티브로 뒤집지 않고 배경만 파랗게 가라앉힘
-const cyLut=(()=>{const s=[[0,20,44,106],[.3,38,74,144],[.62,120,155,200],[1,240,242,236]],o=new Uint32Array(256);for(let i=0,k=0;i<256;i++){const v=i/255;while(v>s[k+1][0])k++;const u=(v-s[k][0])/(s[k+1][0]-s[k][0]),m=j=>Math.round(mixN(s[k][j],s[k+1][j],u));o[i]=(255<<24|m(3)<<16|m(2)<<8|m(1))>>>0}return o})();
-let paperK='',paperC=null;
-function paper(W,H){const k=W+'|'+H+'|'+LK.seed;if(k===paperK)return paperC;paperK=k;const c=paperC=mk(W,H),x=c.getContext('2d'),r=rnd(LK.seed+77),M=W*.045,st=Math.max(2,W/420);x.fillStyle='#f3efe3';x.fillRect(0,0,W,H);
-  const side=(n,rough)=>{const o=[];let a=0;for(let i=0;i<=n;i++){a=a*.94+(r()-.5)*M*.07;o.push(a+(r()-.5)*st*rough+(r()<.02*rough?-r()*M*.3:0))}return o},nx=Math.ceil((W-2*M)/st),ny=Math.ceil((H-2*M)/st),T=side(nx,1.1),B=side(nx,.7),L=side(ny,1.2),R=side(ny,.8);
-  x.globalCompositeOperation='destination-out';x.beginPath();for(let i=0;i<=nx;i++)x.lineTo(M+i*(W-2*M)/nx,M+T[i]);for(let i=0;i<=ny;i++)x.lineTo(W-M-R[i],M+i*(H-2*M)/ny);for(let i=nx;i>=0;i--)x.lineTo(M+i*(W-2*M)/nx,H-M-B[i]);for(let i=ny;i>=0;i--)x.lineTo(M+L[i],M+i*(H-2*M)/ny);x.fill();x.globalCompositeOperation='source-over';return c}
-function cyan({x,im,d,raw,w,h,W,H,fresh,frz,P}){
-  const N=w*h,L=box(raw,w,h,1,'b1'),m=box(raw,w,h,Math.round(w/12),'b2'),inv=edgeInvert(raw,w,h,fresh,frz),G=P&&personGrid(w,h);levels(raw,fresh||frz);
+// ---------- 청사진 ----------
+// 그리는 것은 fx.js의 cyan 셰이더. 여기서는 사진의 밝기 범위, 바탕색, 뒤집을지, 사람 윤곽을 잼. 사람은 네거티브로 뒤집지 않음
+let cyG=null;
+function cyan(a){
+  const{d,raw,w,h,fresh,frz,P}=a,inv=edgeInvert(raw,w,h,fresh,frz),G=P&&personGrid(w,h);levels(raw,fresh||frz);
   let b=[0,0,0],k=0;for(let y=0;y<h;y+=5)for(let q=0;q<w;q+=5)if(q<w*.09||q>w*.91||y<h*.1){const p=(y*w+q)*4;b[0]+=d[p];b[1]+=d[p+1];b[2]+=d[p+2];k++}b=b.map(v=>v/k);if(!fresh&&!frz&&LK.bg)b=b.map((v,i)=>mixN(LK.bg[i],v,.1));LK.bg=b;
-  const span=Math.max(50,hi-lo),o=new Uint32Array(d.buffer),e=ev(),c=S.con/115,tx=.25+S.det/80*.45;
-  for(let y=0,i=0,p=0;y<h;y++)for(let q=0;q<w;q++,i++,p+=4){const l=lim((L[i]-lo)/span),t=inv?1-l:l,far=(Math.abs(d[p]-b[0])+Math.abs(d[p+1]-b[1])+Math.abs(d[p+2]-b[2]))/330,tex=(raw[i]-m[i])/255*(inv?-1:1)*tx;
-    let v=smooth(.24,.86,t*.62+(far>1?1:far)*.55)+tex*.55;if(G){const g=smooth(.5,.97,G[i]),f=smooth(.08,.9,l)*.94+.06+(raw[i]-m[i])/255*tx*.6;v=v*.38*(1-g)+f*g}
-    v=(v*e-.45)*c+.45+noAt(q,y)*.075;o[i]=cyLut[v<=0?0:v>=1?255:v*255|0]}
-  sx.putImageData(im,0,0);x.drawImage(sm,0,0,W,H);x.drawImage(paper(W,H),0,0)}
+  if(G){if(cyG?.length!==w*h)cyG=new Uint8Array(w*h);for(let i=0;i<w*h;i++)cyG[i]=G[i]*255}
+  const l=lo/255,u=Math.max(l+.2,hi/255);fx({...a,cy:{...(G?{o:cyG,w,h}:NONE),who:1,on:+!!G,th:inv?1:0,x:l,y:u,dx:0,dy:0,bg:b.map(v=>v/255)}})}
 
 // ---------- 겹쳐 찍기: 찍을 때마다 다른 칸에 다른 인쇄로 쌓임 ----------
 const PILE={shots:[],seed:newSeed(),base:null,key:'',max:12},pileOn=()=>!!src.pile||S.mode==='pile'&&src.k==='live'&&!faceFix;
