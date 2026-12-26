@@ -1,4 +1,4 @@
-// 사진 느낌을 살리는 효과(추적, 조각, 청사진)와 겹쳐 찍기
+// 사진 느낌을 살리는 효과(추적, 조각, 청사진)와 콜라주
 const LOOKS={xray:{n:'추적'},cut:{n:'조각'},cyan:{n:'청사진'}};
 const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const lim=(v,a=0,b=1)=>v<a?a:v>b?b:v,mixN=(a,b,k)=>a+(b-a)*k,two=v=>String(v).padStart(2,'0'),newSeed=()=>1+Math.floor(Math.random()*99999);
@@ -40,7 +40,7 @@ let lkT=0;
 function renderLook(cv,src0,sw,sh,mir,area,snap){
   const[w,h]=grid(sw,sh,area),W=w*3,H=h*3,{im,L:raw}=sample(src0,w,h,mir),d=im.data,still=snap&&src.k!=='video'&&!faceFix,frz=still&&held&&LK.src===held,fresh=snap&&!frz||!frz&&(LK.src!==src||LK.look!==S.look);
   const now=performance.now(),dt=conv?1/30:lim((now-lkT)/1000,0,.2);lkT=now;if(!frz){LK.t+=dt;LK.src=src;LK.look=S.look}
-  const[P]=SUBS[S.look]?[null]:people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
+  const[P]=SUBS[S.look]||S.look==='cut'?[null]:people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
   scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
   const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh,P};if(S.ev||S.con!==115)tune(big);
   (SUBS[S.look]?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look])grain(x,W,H);return()=>''}
@@ -73,16 +73,38 @@ function ray({x,im,d,raw,w,h,W,H,U,sw,sh,fresh,frz,P}){
   LK.b.forEach((b,i)=>{if(!b.tag)return;const[a,c,e,f]=R[i],s=b.tag===1?hexAt(b.u,b.v):b.tag===2?pos(b.u,b.v):`${Math.round(b.w*sw)}×${Math.round(b.w*b.k*W/H*sh)}`,l=x.measureText(s).width,rt=a+e+8*U+l<W-8;say2(s,rt?a+e+7*U:a-7*U,c+f/2,rt?'left':'right')});
   wins.forEach(([a,b,c,e],i)=>{const q=LK.win[i];say2(hexAt(q.u,q.v),a+9*U,b+16*U);say2(pos(q.u,q.v),i?a+9*U:a+c-9*U,i?b+e+14*U:b+e-15*U,i?'left':'right')})}
 // ---------- 조각 ----------
-function shards({x,w,h,W,H,U,d,raw,fresh,frz}){
-  x.fillStyle='#050506';x.fillRect(0,0,W,H);const r=rnd(LK.seed*31+5),B=frz?LK.c:best(.36,Math.min(.4,.36*.95*W/H*1.15)),A=LK.c=fresh||frz||!LK.c?B:LK.c.map((v,i)=>mixN(v,B[i],.08)),cx=A[0]+A[2]/2,cy=A[1]+A[3]/2,R=[],s=r()<.5?-1:1;
-  const add=(u,v,a,b,k=1,dx=0,dy=0)=>R.push([lim(u,.03,.97-a),lim(v,.03,.97-b),a,b,k,dx,dy]);
-  add(cx-s*.3-.2,cy-.05+r()*.05,.3+r()*.1,.26+r()*.06,1.15,-.02*s,.01);add(cx+s*.26-.22,cy-.34+r()*.04,.42+r()*.12,.15+r()*.05,1,0,.02);add(cx-s*.16-.1,cy-.3+r()*.05,.2,.24,1.1,.02*s,0);add(cx+s*.3-.1,cy-.02+r()*.06,.18,.2,1.25,-.03*s,0);add(cx-.06+s*.04,cy+.12,.2,.24,1.3,.02*s,-.03);add(cx-.24+r()*.1,cy+.36,.48,.1);
-  for(let i=Math.round((S.det-80)/20);i>0;i--)add(cx+(r()-.5)*.9-.08,cy+(r()-.5)*.95-.06,.1+r()*.14,.07+r()*.13,1+r()*.5,(r()-.5)*.05,(r()-.5)*.05);if(S.det<70)R.splice(1,S.det<50?3:1);add(A[0],A[1],A[2]*.9,A[3]*.95);
-  // 창 사이는 밝기를 따라 점으로 이어 줌
-  const st=Math.round(20*U),nx=Math.floor(W/st),ny=Math.floor(H/st);let av=0;for(let i=0;i<raw.length;i+=7)av+=raw[i];av/=raw.length/7;x.fillStyle='#f2f4f5';
-  for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const l=raw[Math.floor((j+.5)/ny*h)*w+Math.floor((i+.5)/nx*w)],f=1.25-Math.hypot((i/nx-cx)*1.25,j/ny-cy)*2.1;if(f<=0||Math.abs(l-av)/70*f+f*.18<(Math.imul(i*7349^j*9151^LK.seed,2654435761)>>>0)/4294967296)continue;const z=Math.max(1,Math.round((l>av?5:3)*U));x.fillRect(i*st+st*.4,j*st+st*.4,z,z)}
-  for(const[u,v,a0,b0,k,dx,dy]of R){const a=Math.round(u*W),b=Math.round(v*H),e=Math.round(a0*W),f=Math.round(b0*H),sw=e/k,sh=f/k,X=lim(a+e/2-dx*W/k-sw/2,0,W-sw),Y=lim(b+f/2-dy*H/k-sh/2,0,H-sh);x.drawImage(big,X,Y,sw,sh,a,b,e,f);
-    x.strokeStyle='rgba(240,243,245,.85)';x.lineWidth=Math.max(1,1.5*U);x.strokeRect(a,b,e,f);const z=4*U;for(const[m,o]of[[a,b],[a+e,b],[a,b+f],[a+e,b+f]]){x.fillStyle='#050506';x.fillRect(m-z,o-z,z*2,z*2);x.strokeRect(m-z,o-z,z*2,z*2)}}}
+// 새까만 바탕에 사물을 오려 두고, 그 위를 칸으로 나눠 칸마다 다르게 인쇄함(원래 색, 크림색 흑백, 남색). 칸 속 풍경은 제자리라 사물이 칸을 건너 그대로 이어짐. 구석에는 확대 창, 가장자리에는 렌즈 방울, 사이는 가는 선
+const cutC=mk(2,2),cutM=mk(2,2);
+function cutout(q,W,H){if(!q.who||q.o.length<64)return null;fitC(cutM,q.w,q.h);const mx=cutM.getContext('2d'),im=mx.createImageData(q.w,q.h);let n=0;for(let i=0;i<q.o.length;i++){const a=smooth(.3,.7,q.o[i]/255)*255;im.data[i*4+3]=a;n+=a}if(n<q.o.length*255*.01)return null;mx.putImageData(im,0,0);
+  const x=fitC(cutC,W,H);x.globalCompositeOperation='copy';x.drawImage(big,0,0,W,H);x.globalCompositeOperation='destination-in';x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(cutM,q.dx*W,q.dy*H,W,H);x.globalCompositeOperation='source-over';return cutC}
+function shards({x,w,h,W,H,U,raw,fresh,frz,snap}){
+  const q=target(fresh,frz,snap),r=rnd(LK.seed*31+5),ok=!q.none&&q!==NONE,ax=ok?lim(q.x+q.dx,.34,.66):.5,ay=ok?lim(q.y+q.dy,.33,.62):.47;LK.c=fresh||frz||!LK.c?(frz&&LK.c||[ax,ay]):[mixN(LK.c[0],ax,.08),mixN(LK.c[1],ay,.08)];
+  const[cx,cy]=LK.c,s=r()<.5?-1:1,v=r()<.5?-1:1,cut=cutout(q,W,H);x.fillStyle='#0b0b0d';x.fillRect(0,0,W,H);x.globalAlpha=cut?.13:.26;x.drawImage(big,0,0,W,H);x.globalAlpha=1;if(cut)x.drawImage(cut,0,0);
+  const line='rgba(240,241,238,.82)',thin='rgba(240,241,238,.42)',lw=k=>x.lineWidth=Math.max(1,k*U),M=.035;
+  // 가로로 뻗는 가는 선. 길이는 그 높이의 밝기에서 옴
+  lw(1.1);x.strokeStyle=thin;x.fillStyle=line;const n=Math.round(7+r()*4),y0=cy+(v>0?-.3:.02);for(let i=0;i<n;i++){const y=(y0+i*.03)*H;if(y<H*M||y>H*(1-M))continue;const l=raw[Math.floor(lim(y/H,0,.999)*h)*w+Math.floor(lim(cx-s*.2,0,.999)*w)]/255,a=(cx-s*(.1+r()*.08))*W,b=(cx-s*(.3+l*.16+r()*.05))*W;x.beginPath();x.moveTo(a,Math.round(y));x.lineTo(b,Math.round(y));x.stroke();x.beginPath();x.arc(b,Math.round(y),2.6*U,0,7);x.fill()}
+  // 제자리 칸들
+  const P=[],add=(u0,v0,u1,v1,k)=>{let a=cx+s*u0,b=cx+s*u1,c=cy+v*v0,d=cy+v*v1;if(a>b)[a,b]=[b,a];if(c>d)[c,d]=[d,c];a=Math.round(lim(a,M,1-M)*W);b=Math.round(lim(b,M,1-M)*W);c=Math.round(lim(c,M,1-M)*H);d=Math.round(lim(d,M,1-M)*H);if(b-a>W*.05&&d-c>H*.03)P.push([a,c,b-a,d-c,k])},j=()=>(r()-.5)*.04;
+  const g=.02+j(),t=.03+j(),det=S.det;
+  add(-.31+j(),-.27+j(),g,t,'navy');add(g,-.33+j(),.27+j(),-.05+j(),'warm');add(-.2+j(),t,g,.29+j(),'warm');add(g,-.05,.35+j(),.21+j(),'col');
+  if(det>=50){add(g,.21,.2+j(),.35+j(),'navy')}if(det>95)add(-.38,.12+j(),-.2,.24+j(),'col');if(det>130)add(.27,-.24+j(),.4,-.05,'navy');
+  const tone=(a,b,e,f,k)=>{x.drawImage(big,a,b,e,f,a,b,e,f);if(k==='col')return;const p=(m,c)=>{x.globalCompositeOperation=m;x.fillStyle=c;x.fillRect(a,b,e,f)};p('saturation','#808080');x.globalCompositeOperation='overlay';x.globalAlpha=k==='navy'?.75:.4;x.drawImage(x.canvas,a,b,e,f,a,b,e,f);x.globalAlpha=1;if(k==='navy'){p('multiply','#93a8d6');p('screen','#0e1c4e')}else{p('multiply','#ecdfca');p('screen','#17120f')}x.globalCompositeOperation='source-over'};
+  for(const p of P)tone(...p);
+  // 칸 가장자리에서 밝기를 따라 흩어지는 짧은 획
+  const st=Math.max(4,Math.round(11*U));for(const[a,b,e,f,k]of P){if(k==='warm')continue;for(let y=b+st;y<b+f-st;y+=st)for(let q=a+st;q<a+e-st;q+=st){const G=(Math.imul(Math.floor(q/st/5)*7349^Math.floor(y/st/3)*9151^LK.seed,2654435761)>>>0)/4294967296,z=(Math.imul(Math.floor(q/st)*3571^Math.floor(y/st)*5113^LK.seed,2654435761)>>>0)/4294967296,l=raw[Math.floor(y/H*h)*w+Math.floor(q/W*w)];if(G>.26||z>.72||l>150)continue;x.fillStyle=`rgba(244,245,240,${.5+l/400})`;x.fillRect(q,y,(l>70?6:2.4)*U,Math.max(1,1.8*U))}}
+  lw(1.3);x.strokeStyle=line;for(const[a,b,e,f,k]of P)if(k==='col'||k==='navy')x.strokeRect(a+.5,b+.5,e,f);
+  // 확대 창 둘. 사물의 한 부분과 눈에 띄는 다른 한 곳
+  const Z=[],pop=(u,vv,a0,b0,tx,ty,z,k)=>{const a=Math.round(lim(u,M,1-M-a0)*W),b=Math.round(lim(vv,M,1-M-b0)*H),e=Math.round(a0*W),f=Math.round(b0*H),sw=e/z,sh=f/z;x.drawImage(big,lim(tx*W-sw/2,0,W-sw),lim(ty*H-sh/2,0,H-sh),sw,sh,a,b,e,f);lw(1.6);x.strokeStyle=line;x.strokeRect(a+.5,b+.5,e,f);Z.push([a,b,e,f,tx*W,ty*H])};
+  if(!LK.d||fresh)LK.d=spot(rnd(LK.seed+5),[{u:cx,v:cy}],24);
+  pop(s>0?M:1-M-.22,v>0?M:1-M-.19,.22,.19,cx,cy,1.9);if(det>=50)pop(s>0?1-M-.26:M,v>0?1-M-.17:M,.26,.17,LK.d[0],LK.d[1],1.7);
+  // 모서리 표시와 잇는 선
+  const K=[P[0],P[1],P[3]].filter(Boolean).map(([a,b,e,f],i)=>[i===1===s>0?a+e:a,v>0===i<2?b:b+f]),bx=(X,Y,z)=>{x.strokeRect(X-z,Y-z,z*2,z*2);x.beginPath();x.moveTo(X-z,Y-z);x.lineTo(X+z,Y+z);x.moveTo(X+z,Y-z);x.lineTo(X-z,Y+z);x.stroke()};
+  lw(1.1);x.strokeStyle=thin;x.beginPath();Z.forEach(([a,b,e,f],i)=>{const o=K[i*2%K.length];x.moveTo(a+(o[0]>a+e/2?e:0),b+(o[1]>b+f/2?f:0));x.lineTo(...o)});x.moveTo(...K[0]);x.lineTo(...K[1]);x.lineTo(...K.at(-1));x.stroke();x.strokeStyle=line;K.forEach(([a,b],i)=>bx(a,b,(i?9:13)*U));
+  x.setLineDash([8*U,7*U]);x.strokeStyle='rgba(240,241,238,.6)';x.beginPath();x.arc(cx*W+s*.16*W,cy*H-v*.2*H,.2*W,s>0?-2.4:-.2,s>0?.9:3.2);x.stroke();x.setLineDash([]);
+  // 렌즈 방울: 안쪽일수록 크게, 가장자리는 뒤집혀 비침
+  const drop=(X,Y,R0)=>{X=lim(X,R0+4,W-R0-4);Y=lim(Y,R0+4,H-R0-4);x.save();for(let i=0;i<14;i++){const k=1-i/14,R1=R0*k,z=k>.86?-2.6+(1-k)*4:1+1.1*(1-k*k);x.beginPath();x.arc(X,Y,R1,0,7);x.clip();x.translate(X,Y);x.scale(z,z);const c=R1/Math.abs(z)*1.02,a=lim(X-c,0,W-2),b=lim(Y-c,0,H-2),e=Math.min(c*2,W-a),f=Math.min(c*2,H-b);x.drawImage(big,a,b,e,f,a-X,b-Y,e,f);x.setTransform(1,0,0,1,0,0)}
+    x.restore();const l=x.createRadialGradient(X-R0*.35,Y-R0*.45,0,X,Y,R0);l.addColorStop(0,'rgba(255,255,255,.2)');l.addColorStop(.45,'rgba(255,255,255,0)');l.addColorStop(.84,'rgba(8,8,12,.05)');l.addColorStop(1,'rgba(8,8,12,.5)');x.fillStyle=l;x.beginPath();x.arc(X,Y,R0,0,7);x.fill();lw(1.2);x.strokeStyle='rgba(255,255,255,.55)';x.stroke()};
+  drop((cx+s*(.24+j()))*W,(cy-v*(.05+j()))*H,(.082+r()*.025)*W);drop((cx-s*(.19+j()))*W,(cy+v*(.2+j()))*H,(.056+r()*.02)*W);if(det>95)drop((cx-s*.05)*W,(cy-v*.3)*H,.036*W)}
 // ---------- 청사진 ----------
 // 그리는 것은 fx.js의 cyan 셰이더. 여기서는 사진의 밝기 범위, 바탕색, 뒤집을지, 사람 윤곽을 잼. 사람은 네거티브로 뒤집지 않음
 let cyG=null;
@@ -92,10 +114,27 @@ function cyan(a){
   if(G){if(cyG?.length!==w*h)cyG=new Uint8Array(w*h);for(let i=0;i<w*h;i++)cyG[i]=G[i]*255}
   const l=lo/255,u=Math.max(l+.2,hi/255);fx({...a,cy:{...(G?{o:cyG,w,h}:NONE),who:1,on:+!!G,th:inv?1:0,x:l,y:u,dx:0,dy:0,bg:b.map(v=>v/255)}})}
 
-// ---------- 겹쳐 찍기: 찍을 때마다 다른 칸에 다른 인쇄로 쌓임 ----------
-const PILE={shots:[],seed:newSeed(),base:null,key:'',max:12},pileOn=()=>!!src.pile||S.mode==='pile'&&src.k==='live'&&!faceFix;
+// ---------- 콜라주(코드 이름은 pile): 찍을 때마다 다른 칸에 다른 효과로 쌓임 ----------
+const PILE={shots:[],seed:newSeed(),base:null,key:'',max:12},pileOn=()=>!PILE.in&&!!src.pile||!PILE.in&&S.mode==='pile'&&src.k==='live'&&!faceFix;
 const PLAN=[[[.05,.27,.52,.27],[.32,.04,.31,.47],[.6,.44,.33,.3],[.05,.52,.29,.24],[.05,.72,.75,.24],[.6,.1,.35,.27],[.3,.5,.34,.26]],[[.3,.18,.65,.3],[.05,.05,.4,.3],[.08,.42,.4,.32],[.55,.4,.38,.36],[.3,.7,.65,.25],[.05,.68,.3,.22],[.62,.05,.32,.2]],[[.05,.05,.6,.28],[.48,.2,.46,.34],[.05,.38,.38,.36],[.36,.5,.36,.26],[.1,.72,.55,.23],[.62,.6,.33,.34],[.05,.28,.3,.18]]];
-const INK=['film','paper','spot','film','navy','paper','spot'],ink=i=>INK[(i+PILE.seed)%7];
+// 칸마다 걸 효과. 인쇄 네 가지와 만든 효과 전부를 한 번씩 섞어서 돌림. 종류와 색도 무작위. 순서는 seed로 정해지므로 섞기 버튼을 누르면 모두 바뀜
+let bag={seed:-1,o:[]};const PRINTS=['film','paper','spot','navy'],pickOf=(r,a)=>a[Math.floor(r()*a.length)];
+function pileFx(i){if(bag.seed!==PILE.seed){const r=rnd(PILE.seed*57+3),o=[...PRINTS.map(k=>({print:k})),...Object.keys(PATS).map(k=>({kind:'px',pat:k,det:52})),...Object.keys(SETS).map(k=>({kind:'tx',set:k,det:k==='fine'?70:44})),...Object.keys(FACES).map(k=>({kind:'fc',face:k,det:60})),...Object.keys(LOOKS).map(k=>({kind:'lk',look:k,det:80}))];
+    for(let n=o.length-1;n>0;n--){const m=Math.floor(r()*(n+1));[o[n],o[m]]=[o[m],o[n]]}const mix=a=>{for(let n=a.length-1;n>0;n--){const m=Math.floor(r()*(n+1));[a[n],a[m]]=[a[m],a[n]]}return a},A=mix(Object.keys(COLS).filter(k=>k!=='auto')),B=mix(Object.keys(COLS).filter(k=>k!=='cherry'&&k!=='cobalt'));let na=0,nb=0;for(const e of o){if(e.kind==='px'||e.kind==='tx')e.col=A[na++%A.length];if(e.kind==='fc')e.colF=B[nb++%B.length];if(SUBS[e.look])e[e.look]=pickOf(r,Object.keys(SUBS[e.look]))}bag={seed:PILE.seed,o}}return bag.o[i%bag.o.length]}
+const ink=i=>pileFx(i).print;
+// 잠깐 다른 효과의 설정으로 바꿔 그리고 되돌림. 기다리는 일(await) 없이 한 번에 끝나야 함
+function asFx(e,L,f){const o=S,l=LK,a=lo,z=hi,ar=AR,q=fg;S={...S,...e,ev:0,con:115,hue:0,star:true};LK=L;PILE.in=true;try{return f()}finally{S=o;LK=l;lo=a;hi=z;AR=ar;fg=q;PILE.in=false}}
+const slotPx=(s,ar,area)=>{const W=Math.sqrt(area*ar);return[Math.max(24,Math.round(s[2]*W)),Math.max(24,Math.round(s[3]*W/ar)),W]};
+// 찍은 사진에 그 칸의 효과를 크게 걸어 둠. 사람이나 사물이 필요한 효과는 먼저 찾고 나서 그림
+async function pileMake(s,i,ar){const q=slot(i),e=pileFx(i),[w,h,W]=slotPx(q,ar,3e6);if(e.print)return print(shotPut(s.f),q,e.print,Math.round(W),Math.round(W/ar));
+  const c=mk(w,h);shotPut(s.f)(c.getContext('2d'),w,h);const me={k:'image',el:c,w,h},obj=asFx(e,LK,()=>needObj()),per=e.kind==='fc'||e.look==='xray'||e.look==='cyan';let a=null,p=null;
+  if(obj&&await obHire())a=await obAsk(c,w/h,null,false,(x,A,B)=>x.drawImage(c,0,0,A,B));
+  if(per&&await hire()&&hiredOk){await Promise.race([segWait,new Promise(f=>setTimeout(f,12000))]);if(hiredOk){const[A,B]=askSize(w/h,true);anx.drawImage(c,0,0,A,B);p=await ask(A,B,true)}}
+  const out=mk(2,2),K=[src,OBJ,ob,mask,faces,seenOf,seenT,still];src=me;if(a?.r)obKeep(a,me,null,false);else if(obj)ob=false;mask=null;faces=[];
+  try{asFx(e,{seed:s.seed,t:0},()=>{AR=w/h;if(p)learn(p,true);render(out,c,w,h,false,w*h,true)})}finally{[src,OBJ,ob,mask,faces,seenOf,seenT,still]=K}
+  return{c:out,m:0}}
+let pileJob=null;const pileKey=(i,ar)=>[PILE.seed,i,ar.toFixed(2)].join();
+function pileReady(ar){const go=async()=>{for(let i=0;i<PILE.shots.length;i++){const s=PILE.shots[i],k=pileKey(i,ar);if(s.key===k)continue;try{const p=await pileMake(s,i,ar);if(pileKey(i,ar)!==k)return go();s.p=p}catch(e){console.warn(e);s.p??=print(shotPut(s.f),slot(i),'film',900,Math.round(900/ar))}s.key=k;PILE.key='';await new Promise(f=>setTimeout(f))}};return pileJob=(pileJob||Promise.resolve()).then(go)}
 const slot=i=>{const r=rnd(PILE.seed*97+i*13),p=PLAN[PILE.seed%3],s=i<7?p[i].slice():[0,0,.25+r()*.25,.18+r()*.2];if(i>=7){s[0]=.05+r()*(.9-s[2]);s[1]=.05+r()*(.9-s[3])}if(PILE.seed>>2&1)s[0]=1-s[0]-s[2];return s};
 // 칸 하나를 인쇄한 느낌으로. 빨강만 남기는 인쇄는 색이 칸 밖으로 조금 번짐
 function print(put,s,k,W,H,z=1){
@@ -110,24 +149,29 @@ function print(put,s,k,W,H,z=1){
     else if(k==='navy'){const v=lim(l+g*.28);d[p]=mixN(14,150,v);d[p+1]=mixN(17,166,v);d[p+2]=mixN(28,192,v)}
     else{let e=Math.abs(hue(p)-top);e=Math.min(e,12-e);if(sat(p)>.42&&e<1.3&&l>.16){const v=.62+l*.5+g*.2;d[p]=238*v;d[p+1]=72*v;d[p+2]=40*v;if(!inn&&Math.max(m-u,u-m-a,m-y,y-m-b,0)/m<.75+g*.5)o=255}else{const v=lim(l*l*.85+g*.3);d[p]=mixN(18,196,v);d[p+1]=mixN(17,188,v);d[p+2]=mixN(18,158,v)}}
     d[p+3]=o}
-  x.putImageData(im,0,0);return{c,m:m/z,z}}
+  x.putImageData(im,0,0);return{c,m:.078}}
 const shotPut=f=>(x,w,h)=>{const k=Math.max(w/f.width,h/f.height),a=w/k,b=h/k;x.drawImage(f,(f.width-a)/2,(f.height-b)/2,a,b,0,0,w,h)};
-const stick=(x,s,p,W,H)=>x.drawImage(p.c,Math.round(s[0]*W-p.m),Math.round(s[1]*H-p.m),p.c.width/p.z,p.c.height/p.z);
+const stick=(x,s,p,W,H)=>x.drawImage(p.c,Math.round((s[0]-p.m)*W),Math.round(s[1]*H-p.m*W),Math.round((s[2]+2*p.m)*W),Math.round(s[3]*H+2*p.m*W));
+// 지금 찍을 칸의 미리보기. 카메라 화면을 칸 모양으로 잘라 그 칸의 효과를 실시간으로 검
+const nextIn=mk(2,2),nextOut=mk(2,2);let nextLK={},nextK='';
+function pileNext(src0,mir,n,W,H){const s=slot(n),e=pileFx(n);if(e.print)return print((c,w,h)=>place(c,src0,w,h,mir),s,e.print,W,H,.6);
+  const w=Math.max(24,Math.round(s[2]*W)),h=Math.max(24,Math.round(s[3]*H)),k=PILE.seed+'|'+n;if(k!==nextK){nextK=k;nextLK={seed:newSeed(),t:0}}const x=fitC(nextIn,w,h);x.setTransform(1,0,0,1,0,0);place(x,src0,w,h,mir);
+  asFx(e,nextLK,()=>{AR=w/h;render(nextOut,nextIn,w,h,false,w*h,false)});return{c:nextOut,m:0}}
 function renderPile(cv,src0,sw,sh,mir,area,snap){
   const ar=sw/sh,W=Math.round(Math.sqrt(area*ar)/2)*2,H=Math.round(W/ar/2)*2,U=W/720,n=PILE.shots.length,done=!!src.pile;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;
-  const lay=b=>{b.fillStyle='#121113';b.fillRect(0,0,W,H);PILE.shots.forEach((s,i)=>stick(b,slot(i),print(shotPut(s.f),slot(i),ink(i),W,H),W,H))};
+  const lay=b=>{b.fillStyle='#121113';b.fillRect(0,0,W,H);PILE.shots.forEach((s,i)=>s.p&&stick(b,slot(i),s.p,W,H));if(!done&&PILE.shots.some((s,i)=>s.key!==pileKey(i,ar))&&PILE.ask!==PILE.seed+'|'+n+'|'+ar){PILE.ask=PILE.seed+'|'+n+'|'+ar;pileReady(ar)}};
   if(done)lay(x);else{const k=[W,H,PILE.seed,n,PILE.shots.at(-1)?.at].join();if(k!==PILE.key){PILE.key=k;PILE.base=PILE.base?.width===W&&PILE.base.height===H?PILE.base:mk(W,H);lay(PILE.base.getContext('2d'))}   // 이미 쌓은 사진은 한 번만 그려 둠
-    x.drawImage(PILE.base,0,0);if(n<PILE.max){const s=slot(n);stick(x,s,print((c,w,h)=>place(c,src0,w,h,mir),s,ink(n),W,H,.6),W,H)}}
+    x.drawImage(PILE.base,0,0);if(n<PILE.max){const s=slot(n);stick(x,s,PILE.next=pileNext(src0,mir,n,W,H),W,H)}}
   // 도면 같은 선은 칸이 있는 자리를 따라 그음. 숫자는 몇 번째인지와 찍은 시각
   const L='rgba(240,240,232,.8)',m=done?n:Math.min(PILE.max,n+1);
   for(let i=0;i<m;i++){const s=slot(i),a=s[0]*W,b=s[1]*H,w=s[2]*W,h=s[3]*H,q=rnd(PILE.seed+i*7),dark=ink(i)==='paper';x.lineWidth=1.5*U;x.strokeStyle=L;if(i%2===0)x.strokeRect(a,b,w,h);else{x.beginPath();x.moveTo(a+w,b-24*U);x.lineTo(a+w,b+h+24*U);x.stroke()}
     x.setLineDash([9*U,5*U]);x.strokeStyle='rgba(240,240,232,.42)';x.beginPath();if(i%2){x.moveTo(0,b);x.lineTo(W,b)}else{x.moveTo(a,0);x.lineTo(a,H)}x.stroke();x.setLineDash([]);
     if(i%3===1){x.strokeStyle=L;x.beginPath();x.arc(a+w,b+h*.7,Math.min(w,h)*(.8+q()*.4),-Math.PI/2,0);x.stroke()}if(dark){x.strokeStyle='rgba(24,23,24,.8)';x.strokeRect(a+w*.22,b+h*.28,w*.55,h*.5)}
-    const D=PILE.shots[i]?.at||new Date;mono(x,14*U);x.textAlign='left';x.fillStyle=dark?'#201f20':'#f0f0e8';x.fillText(`${i+1}  ${two(D.getHours())}:${two(D.getMinutes())}`,a+10*U,b+h-14*U)}
+    const D=PILE.shots[i]?.at||new Date;mono(x,14*U);x.textAlign='left';if(!dark){x.lineWidth=3*U;x.strokeStyle='rgba(14,14,18,.6)';x.strokeText(`${i+1}  ${two(D.getHours())}:${two(D.getMinutes())}`,a+10*U,b+h-14*U)}x.fillStyle=dark?'#201f20':'#f0f0e8';x.fillText(`${i+1}  ${two(D.getHours())}:${two(D.getMinutes())}`,a+10*U,b+h-14*U)}
   if(!done&&n<PILE.max){const s=slot(n);x.strokeStyle='#ffd98a';x.lineWidth=4*U;x.strokeRect(s[0]*W+2*U,s[1]*H+2*U,s[2]*W-4*U,s[3]*H-4*U)}
   if(snap)grain(x,W,H);return()=>''}
 // 사진 한 장을 더미에 올림
-function pilePush(el,w,h,mir,cropped){if(PILE.shots.length>=PILE.max)return say(`${PILE.max}장까지 쌓을 수 있어요`,2500);const k=Math.min(1,Math.sqrt(1.2e6/(w*h))),c=mk(Math.round(w*k),Math.round(h*k)),x=c.getContext('2d');if(cropped)place(x,el,c.width,c.height,mir);else x.drawImage(el,0,0,c.width,c.height);PILE.shots.push({f:c,at:new Date})}
+function pilePush(el,w,h,mir,cropped){if(PILE.shots.length>=PILE.max)return say(`${PILE.max}장까지 쌓을 수 있어요`,2500);const k=Math.min(1,Math.sqrt(1.2e6/(w*h))),c=mk(Math.round(w*k),Math.round(h*k)),x=c.getContext('2d');if(cropped)place(x,el,c.width,c.height,mir);else x.drawImage(el,0,0,c.width,c.height);const p=cropped&&PILE.next,o=p&&mk(p.c.width,p.c.height);if(o)o.getContext('2d').drawImage(p.c,0,0);PILE.shots.push({f:c,at:new Date,seed:nextK===PILE.seed+'|'+PILE.shots.length&&nextLK.seed||newSeed(),p:o&&{c:o,m:p.m}})}
 function pileSnap(){const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);pilePush(e,w,h,src.mir,true);ui()}
 function pileDone(){if(!PILE.shots.length)return;const live=src.k==='live',[,w,h]=live?size():[0,...(sc=>sc>1?[1440,1080]:[1080,1440])($('scr').clientWidth/$('scr').clientHeight)];if(live){held=src;nap()}else drop();src={k:'image',pile:true,el:PILE.shots[0].f,w,h};develop()}
 function pileShuffle(){let s=PILE.seed;while(slot(0).join()===(PILE.was??slot(0).join())&&s===PILE.seed||PILE.seed%21===s%21)PILE.seed=newSeed();PILE.was=slot(0).join();if(src.pile)develop();else ui()}

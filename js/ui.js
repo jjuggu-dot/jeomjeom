@@ -49,7 +49,7 @@ let src={k:'demo'},stream=null,front=false,noCam=false,rec=null,txt=null,busy=fa
 const cam=Object.assign(document.createElement('video'),{muted:true,playsInline:true});cam.setAttribute('playsinline','');
 const say=(t,ms)=>{clearTimeout(tip);$('note').textContent=t;$('note').hidden=!t;if(t)tip=setTimeout(()=>say(''),ms||6000)};
 const prog=f=>{$('pt').textContent=Math.round(f*100)+'%';$('pg').firstElementChild.style.width=f*100+'%'};
-const nameNow=()=>src.pile||S.mode==='pile'&&src.k==='live'?'겹쳐 찍기':S.kind==='fc'?FACES[S.face].n:S.kind==='lk'?LOOKS[S.look].n+(SUBS[S.look]?' · '+SUBS[S.look][S[S.look]].n:''):S.kind==='tx'?SETS[S.set].n:PATS[S.pat].n;
+const nameNow=()=>src.pile||S.mode==='pile'&&src.k==='live'?'콜라주':S.kind==='fc'?FACES[S.face].n:S.kind==='lk'?LOOKS[S.look].n+(SUBS[S.look]?' · '+SUBS[S.look][S[S.look]].n:''):S.kind==='tx'?SETS[S.set].n:PATS[S.pat].n;
 const PAR={det:['세밀도',30,180]};
 // 녹화하고 변환하는 동안에는 화면이 저절로 꺼지지 않게 함
 let lock=null,asking=false,want=false;
@@ -155,7 +155,7 @@ function show(blob,ext,text,info){
   ui();if(v)el.play().catch(()=>{});
 }
 let dev=0;
-async function develop(){const n=++dev,[e,w,h]=size();if(isIm()&&!src.pile)await prep(e,w,h,true);if(n!==dev||src.k!=='image')return;const c=mk(2,2),t=render(c,e,w,h,false,3.4e6,true)();buf=null;
+async function develop(){const n=++dev,[e,w,h]=size();if(src.pile)await pileReady(w/h);else if(isIm())await prep(e,w,h,true);if(n!==dev||src.k!=='image')return;const c=mk(2,2),t=render(c,e,w,h,false,3.4e6,true)();buf=null;
   c.toBlob(b=>{if(n!==dev||src.k!=='image')return;if(b)show(b,'png',t);else{leave();say('사진을 만들지 못했어요. 세밀도를 낮춰 보세요',5000)}},'image/png')}
 function photo(){ // 찍은 순간을 그대로 보관해서, 찍은 뒤에도 무늬와 색을 바꿀 수 있게 함
   const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);const c=mk(w,h),x=c.getContext('2d');if(src.mir)x.setTransform(-1,0,0,1,w,0);x.drawImage(e,...crop(e,w/h),0,0,w,h);

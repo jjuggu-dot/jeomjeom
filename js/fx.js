@@ -4,7 +4,7 @@ LOOKS.glitch={n:'글리치'};LOOKS.blur={n:'블러'};if(!LOOKS[S.look])S.look='x
 // 종류를 고를 수 있는 효과들. S.glass, S.glitch, S.blur에 고른 종류가 들어감
 const SUBS={glass:GLASS,glitch:GLITCH,blur:BLUR};for(const k in SUBS)if(!SUBS[k][S[k]])S[k]=Object.keys(SUBS[k])[0];
 // 사물 하나를 찾아서 거기에만 거는 종류
-const ONE=['break','text','scatter','wind','flow'],needObj=()=>S.kind==='lk'&&!!SUBS[S.look]&&ONE.includes(S[S.look]);
+const ONE=['break','text','scatter','wind','flow'],needObj=()=>S.kind==='lk'&&(S.look==='cut'||!!SUBS[S.look]&&ONE.includes(S[S.look]));
 // ---------- 셰이더 ----------
 // C 기본 칸 크기(픽셀), U 화면 720픽셀 기준의 1픽셀, Z 무늬 배율, tk 뚝뚝 끊기며 바뀌는 시간, t 이어지는 시간, ctr 사물의 가운데, off 윤곽을 딴 뒤 사물이 움직인 만큼
 const FXH=`precision highp float;varying vec2 v;uniform sampler2D img,soft,near,mid,abc;uniform vec2 size,sst,ctr,off;uniform vec3 bgc;uniform float U,Z,C,seed,tk,t,th,who;
@@ -156,7 +156,7 @@ async function prepObj(el,w,h,fresh){const still=src.k==='image';if(still&&OBJ?.
   const a=await obAsk(el,w/h,pt,hand,(x,W,H)=>place(x,el,W,H,false));if(src===who)obKeep(a,who,null,hand)}
 // 화면을 톡 누르면 그 자리의 사물로 바꿈
 let obTap=0,obPick=0;   // 고르는 동안에는 저절로 찾기를 멈춰서, 먼저 있던 사물이 덮어쓰지 않게 함
-async function pickAt(u,v){if(!needObj()||!await obHire())return;obTap++;obPick++;const who=src,[e,w,h]=size(),live=src.k!=='image',a=await obAsk(live?big:e,w/h,[u,v],true,live?null:(x,W,H)=>place(x,e,W,H,false)).finally(()=>obPick--);
+async function pickAt(u,v){if(pileOn()||!needObj()||!await obHire())return;obTap++;obPick++;const who=src,[e,w,h]=size(),live=src.k!=='image',a=await obAsk(live?big:e,w/h,[u,v],true,live?null:(x,W,H)=>place(x,e,W,H,false)).finally(()=>obPick--);
   if(src!==who)return;if(!a?.r||a.r.c<.002)return say('여기서는 사물을 찾지 못했어요',1800);obKeep(a,who,live?LK.L:null,true);if(!live)develop();else say('이 사물로 바꿨어요',1200)}
 // 윤곽을 딴 장면과 지금 장면을 견줘 사물이 얼마나 움직였는지 잼
 function drift(o){const{gw,gh,L}=LK;if(o.none)return;if(!o.L||o.L.length!==L.length){o.L=L;o.pt=null}if(o.L===L)return;

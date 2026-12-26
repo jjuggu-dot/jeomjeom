@@ -95,7 +95,7 @@ function tile(box,v,name,o,pic=ball){
 const BALLS=['check','bayer','basic','fine','han','num','code','own','xray','cut','cyan','glass','glitch','blur',
   'frost','flower','tile','wave','strip','break','text','scatter','scan','tiles','dream','wind','flow'];   // 둘째 줄은 유리, 글리치, 블러의 종류
 function fxTile(v,name,box='sets'){const k=v.split(':')[1],n=BALLS.indexOf(k),b=document.createElement('button'),i=document.createElement('i'),l=document.createElement('span');b.className='tile';b.dataset.v=v;
-  if(n<0)i.innerHTML=pix(FXI[k].split('/'),2);else i.style.cssText=`background:url(assets/fx.png?v=4) ${-66*n}px 0/${66*BALLS.length}px 66px`;l.textContent=name;b.append(i,l);$(box).append(b)}
+  if(n<0)i.innerHTML=pix(FXI[k].split('/'),2);else i.style.cssText=`background:url(assets/fx.png?v=5) ${-66*n}px 0/${66*BALLS.length}px 66px`;l.textContent=name;b.append(i,l);$(box).append(b)}
 for(const[p,o]of[['pat',PATS],['set',SETS],['face',FACES],['look',LOOKS]])for(const[k,v]of Object.entries(o))fxTile(p+':'+k,v.n);
 const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;for(const[k,v]of Object.entries(SUBS[look]))fxTile(look+':'+k,v.n,'kinds')}
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
