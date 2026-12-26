@@ -1,5 +1,5 @@
-// 사진 느낌을 살리는 효과(엑스레이, 조각, 청사진)와 겹쳐 찍기
-const LOOKS={xray:{n:'엑스레이'},cut:{n:'조각'},cyan:{n:'청사진'}};
+// 사진 느낌을 살리는 효과(추적, 조각, 청사진)와 겹쳐 찍기
+const LOOKS={xray:{n:'추적'},cut:{n:'조각'},cyan:{n:'청사진'}};
 const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const lim=(v,a=0,b=1)=>v<a?a:v>b?b:v,mixN=(a,b,k)=>a+(b-a)*k,two=v=>String(v).padStart(2,'0'),newSeed=()=>1+Math.floor(Math.random()*99999);
 // 필름 알갱이
@@ -44,7 +44,7 @@ function renderLook(cv,src0,sw,sh,mir,area,snap){
   const plain=S.look==='cyan';if(!plain)scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
   const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh,P};if(!plain&&(S.ev||S.con!==115))tune(big);
   (S.look==='glass'&&S.glass==='flower'?glass:SUBS[S.look]?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look])grain(x,W,H);return()=>''}
-// ---------- 엑스레이 ----------
+// ---------- 추적 ----------
 // 화면은 투명한 뼈대로. 작은 상자들은 윤곽과 움직이는 곳에 붙어 따라다니다가 순간순간 다른 곳으로 튐. 글자는 그 자리의 실제 좌표(원본 픽셀)와 색 코드
 const rayLut=(()=>{const o=new Uint32Array(256);for(let i=0;i<256;i++){const v=i/255,u=v<.5?v*2:v*2-1,c=v<.5?[24,23,25,104,122,144]:[104,122,144,236,244,250],m=j=>Math.round(mixN(c[j],c[j+3],u));o[i]=(255<<24|m(2)<<16|m(1)<<8|m(0))>>>0}return o})();
 function edgeInvert(raw,w,h,fresh,hold){let s=0,k=0;for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=4)if(x<w*.1||x>w*.9||y<h*.08){s+=raw[y*w+x];k++}s/=k*255;return LK.inv=fresh?s>.43:hold?LK.inv:LK.inv?s>.37:s>.49}

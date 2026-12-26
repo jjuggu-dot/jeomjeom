@@ -40,7 +40,7 @@ el.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(pinch){pinch=null
   const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return turn(fx<0?1:-1)}if(q.k||rec||e.timeStamp-q.t>350)return;
   if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM>1){S.ev=0;ZOOM=1;set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false);else{const r=spotOf(e);if(r)pickAt(...r)}});
 // 누른 자리를 사진 안의 자리(0~1)로 바꿈
-function spotOf(e){const im=$('out').firstElementChild,done=made&&!stale;if(done&&im?.tagName!=='IMG')return null;const b=el.getBoundingClientRect(),v=$('view'),w=done?im.naturalWidth:v.width,h=done?im.naturalHeight:v.height,full=!done&&v.classList.contains('fill'),s=(full?Math.max:Math.min)(b.width/w,b.height/h),x=(e.clientX-b.left-(b.width-w*s)/2)/(w*s),y=(e.clientY-b.top-(b.height-h*s)*(full||done?.5:.32))/(h*s);return x>0&&y>0&&x<1&&y<1?[x,y]:null}
+function spotOf(e){const im=$('out').firstElementChild,done=made&&!stale;if(done&&im?.tagName!=='IMG')return null;const b=(done?im:el).getBoundingClientRect(),v=$('view'),w=done?im.naturalWidth:v.width,h=done?im.naturalHeight:v.height,full=!done&&v.classList.contains('fill'),s=(full?Math.max:Math.min)(b.width/w,b.height/h),x=(e.clientX-b.left-(b.width-w*s)/2)/(w*s),y=(e.clientY-b.top-(b.height-h*s)*(full||done?.5:.32))/(h*s);return x>0&&y>0&&x<1&&y<1?[x,y]:null}
 }
 for(const id of['grab','mode']){let p=null;const el=$(id);el.addEventListener('pointerdown',e=>{p=e.isPrimary?[e.clientX,e.clientY]:null});el.addEventListener('pointercancel',()=>p=null);
   el.addEventListener('pointerup',e=>{if(!p||rec||conv||work||cnt)return;const x=e.clientX-p[0],y=e.clientY-p[1];p=null;if(id==='grab'){if(y>20)sheet(false)}else if(Math.abs(x)>14){swiped=Date.now();turn(x<0?1:-1)}})}
@@ -86,24 +86,18 @@ function set(k,v){S[k]=v;keep();if(k==='mode'){if(v==='pile'){open=false;if(src.
   if(src.k==='image'){clearTimeout(wait);wait=setTimeout(develop,80)}
   else if(src.k==='video'&&made&&!stale){stale=true;$('out').querySelector('video')?.pause();src.el.loop=src.el.muted=true;src.el.play().catch(()=>{});say('바뀐 모습 미리보기예요')}
   ui()}
-// 타일 그림은 실제 변환 엔진으로 그림
+// 색과 종류 타일은 실제 변환 엔진으로 그림
 const ball=mk(112,112);{const x=ball.getContext('2d');let g=x.createLinearGradient(0,0,0,112);g.addColorStop(0,'#111');g.addColorStop(1,'#777');x.fillStyle=g;x.fillRect(0,0,112,112);g=x.createRadialGradient(42,36,4,56,56,46);g.addColorStop(0,'#fff');g.addColorStop(.45,'#e8b070');g.addColorStop(1,'#401828');x.fillStyle=g;x.beginPath();x.arc(56,56,42,0,7);x.fill()}
 function tile(box,v,name,o,pic=ball){
   const b=document.createElement('button'),c=mk(2,2),l=document.createElement('span'),keepS=S,keepL=LK,keepF=faces,a=lo,z=hi;LK={seed:7,t:0};b.className='tile';b.dataset.v=v;l.textContent=name;b.append(c,l);$(box).append(b);
   S={...S,con:115,star:false,ev:0,hue:0,...o};if(o.col)S.colF=o.col;faceFix=[{x:.5,y:.5,s:.52}];render(c,pic,112,112,false,112*112,true);faceFix=null;faces=keepF;S=keepS;LK=keepL;lo=a;hi=z;return c}
-for(const[k,v]of Object.entries(PATS))tile('sets','pat:'+k,v.n,{kind:'px',pat:k,col:'mono',det:14});
-// 인물 타일용 얼굴 그림
-const head=mk(112,112);{const x=head.getContext('2d'),E=(c,a,b,r,s)=>{x.fillStyle=c;x.beginPath();x.ellipse(a,b,r,s,0,0,7);x.fill()};x.fillStyle='#b9c4d6';x.fillRect(0,0,112,112);
-  E('#2a1a18',56,52,37,41);x.fillStyle='#2a1a18';x.fillRect(19,52,74,40);E('#33506e',56,122,50,32);x.fillStyle='#d29a7c';x.fillRect(46,76,20,20);E('#efc0a2',56,57,25,31);E('#dc9f84',72,62,8,20);
-  x.fillStyle='#2a1a18';x.beginPath();x.moveTo(28,52);x.quadraticCurveTo(38,16,62,22);x.quadraticCurveTo(84,28,84,54);x.quadraticCurveTo(70,46,64,34);x.quadraticCurveTo(48,46,28,52);x.fill();
-  E('#20100e',46,58,4,5);E('#20100e',67,58,4,5);E('#a8423e',57,76,8,3)}
-// 사진 느낌 효과의 타일에는 꽃 그림
+// 효과 목록은 점점 아이콘으로
+function iconTile(v,name){const b=document.createElement('button'),i=document.createElement('i'),l=document.createElement('span');b.className='tile';b.dataset.v=v;i.innerHTML=pix(FXI[v.split(':')[1]].split('/'),2);l.textContent=name;b.append(i,l);$('sets').append(b)}
+for(const[p,o]of[['pat',PATS],['look',LOOKS],['set',SETS],['face',FACES]])for(const[k,v]of Object.entries(o))iconTile(p+':'+k,v.n);   // 인물 효과는 맨 끝에
+// 효과 종류 타일에는 꽃 그림
 const bloom=mk(112,112);{const x=bloom.getContext('2d');x.fillStyle='#14181c';x.fillRect(0,0,112,112);x.strokeStyle='#5f8a5a';x.lineWidth=5;x.beginPath();x.moveTo(56,56);x.quadraticCurveTo(62,88,52,112);x.stroke();for(let i=0;i<7;i++){x.save();x.translate(56,50);x.rotate(i*Math.PI*2/7);const g=x.createLinearGradient(0,0,0,-42);g.addColorStop(0,'#d8567c');g.addColorStop(1,'#ffd3dc');x.fillStyle=g;x.beginPath();x.ellipse(0,-24,12,20,0,0,7);x.fill();x.restore()}x.fillStyle='#ffc94d';x.beginPath();x.arc(56,50,9,0,7);x.fill()}
-for(const[k,v]of Object.entries(LOOKS))tile('sets','look:'+k,v.n,{kind:'lk',look:k,glass:'frost',glitch:'break',blur:'dream',det:80,mode:'photo'},bloom);
 // 종류 타일은 그 효과를 처음 고를 때 만듦. 켤 때 한꺼번에 만들면 시작이 느려짐
 const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;for(const[k,v]of Object.entries(SUBS[look]))tile('kinds',look+':'+k,v.n,{kind:'lk',look,[look]:k,det:80,mode:'photo'},bloom)}
-for(const[k,v]of Object.entries(SETS))tile('sets','set:'+k,v.n,{kind:'tx',set:k,col:'mono',det:k==='han'?14:10,own:S.own});
-for(const[k,v]of Object.entries(FACES))tile('sets','face:'+k,v.n,{kind:'fc',face:k,col:'auto',det:k==='glow'?14:23.4},head);   // 인물 효과는 맨 끝에
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
 for(const i of['sets','kinds','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');if(k!=='col')autoFc=false;
   pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
