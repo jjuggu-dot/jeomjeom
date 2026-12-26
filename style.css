@@ -66,7 +66,7 @@ svg{display:block;fill:currentColor;shape-rendering:crispEdges}
 .strip{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;margin:0 -24px;padding:5px 24px 0}
 .strip::-webkit-scrollbar{display:none}
 .tile{flex:none;width:68px;display:grid;justify-items:center;align-content:start;gap:10px;white-space:nowrap}
-.tile i,.tile canvas{width:68px;height:68px;border-radius:20px}.tile i{display:grid;place-items:center;background:var(--nav)}
+.tile i,.tile canvas{width:66px;height:66px;border-radius:50%}.tile i{display:grid;place-items:center;background:var(--nav)}
 .tile span{color:#b9bfc4;letter-spacing:-.5px}
 .tile[aria-pressed=true] span{color:var(--gold)}.tile[aria-pressed=true] i{background:#2d3750}
 .tile[aria-pressed=true]>:first-child{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--gold)}#cols .tile[aria-pressed=true] canvas{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold)}

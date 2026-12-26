@@ -39,7 +39,7 @@ function atlas(cw,ch,set,col){
   const cov=cs.map((g,k)=>{let s=0;for(let p=k*n;p<(k+1)*n;p+=4)s+=m[p];return s});
   const top=Math.max(...cov)||1, low=Math.min(...cov), px=new Uint32Array(paint(col.b,col.i).slice().buffer), lut=new Uint8Array(256);
   for(let v=0;v<256;v++){let best=0,d=9;cs.forEach((g,k)=>{const e=Math.abs((cov[k]-low)/(top-low||1)-v/255);if(e<d){d=e;best=k}});lut[v]=best}
-  const r={cs,px,lut}; if(atlases.size>12)atlases.clear(); atlases.set(key,r); return r;
+  const r={cs,px,lut}; if(atlases.size>24)atlases.clear(); atlases.set(key,r); return r;
 }
 const big=mk(2,2),mid=mk(2,2),sm=mk(2,2),bx=big.getContext('2d'),mdx=mid.getContext('2d'),sx=sm.getContext('2d',{willReadFrequently:true});
 let lo=0,hi=255,buf=null;
@@ -147,6 +147,7 @@ function grid(sw,sh,area){
 }
 // 카메라 색감을 지키는 컬러. 색 비율은 원본 그대로 두고 밝기만 바꿈
 const natural=(raw,N)=>{const V=new Float32Array(N),e=ev(),c=(S.con-15)/100;for(let i=0;i<N;i++){const t=(raw[i]/255*e-.5)*c+.5;V[i]=t<0?0:t>1?1:t}return V};
+const blend=(a,b,k)=>'#'+rgbOf(a).map((v,i)=>Math.round(v+(rgbOf(b)[i]-v)*k).toString(16).padStart(2,'0')).join('');
 const keepHue=(d,p,L,to)=>{const m=Math.max(d[p],d[p+1],d[p+2],1),k=Math.min(to*255/Math.max(L,6),255/m);d[p]*=k;d[p+1]*=k;d[p+2]*=k};
 function renderPx(cv,src,sw,sh,mir,area,snap){
   const col=colNow(),pat=S.pat,rgb=colNow().id==='color',[w,h,z]=grid(sw,sh,area),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h;
@@ -161,12 +162,15 @@ function renderPx(cv,src,sw,sh,mir,area,snap){
     const E=V.slice();for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const k=Math.min(n,Math.max(0,Math.round(E[i]*n))),e=(E[i]-k/n)/8;lv[i]=k;
       if(x+1<w){E[i+1]+=e;if(y+1<h)E[i+w+1]+=e}if(x+2<w)E[i+2]+=e;if(y+1<h){E[i+w]+=e;if(x)E[i+w-1]+=e}if(y+2<h)E[i+2*w]+=e}
   }else for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)lv[i]=pick(V[i],n,x,y);
+  const two=pat==='check'&&!rgb&&n===1,soft=keepBuf("soft",Uint8Array,w,h).fill(0);
   if(pat==='check'&&!rgb&&n===1)for(let y=0;y<h-1;y++)for(let x=0,i=y*w;x<w-1;x++,i++){   // 같은 색으로 뭉친 곳에는 윤곽선을 그림
-    const a=V[i],g=Math.max(Math.abs(a-V[i+1]),Math.abs(a-V[i+w]));if(g>.13){if(a<.4&&V[i+1]<.4&&V[i+w]<.4)lv[i]=1;else if(a>.6&&V[i+1]>.6&&V[i+w]>.6)lv[i]=0}}
+    const a=V[i],g=Math.max(Math.abs(a-V[i+1]),Math.abs(a-V[i+w]));if(g>.13){if(a<.4&&V[i+1]<.4&&V[i+w]<.4){lv[i]=1;soft[i]=1}else if(a>.6&&V[i+1]>.6&&V[i+w]>.6)lv[i]=0}}
+  // 어두운 곳의 윤곽선과 외톨이 점은 한 톤 낮춰 피사체 뒤로 물림
+  if(two)for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++)if(lv[i]&&lv[i-1]+lv[i+1]+lv[i-w]+lv[i+w]+lv[i-w-1]+lv[i-w+1]+lv[i+w-1]+lv[i+w+1]<3)soft[i]=1;
   if(S.star){sky(raw,w,h,snap);const D=new Uint8Array(N);for(let i=0;i<N;i++)D[i]=rgb?(V[i]>.12?1:0):pat==='bayer'?(V[i]>.13?1:0):lv[i]?1:0;
-    const on=starPix(w,i=>{if(rgb){d[i*4]=d[i*4+1]=d[i*4+2]=255}else lv[i]=n});
+    const on=starPix(w,i=>{if(rgb){d[i*4]=d[i*4+1]=d[i*4+2]=255}else{lv[i]=n;soft[i]=0}});
     stars(D,w,h,(x,y,k)=>{if(rgb||pat==='bayer')for(let b=-k-1;b<=k+1;b++)for(let a=-k-1;a<=k+1;a++){const j=(y+b)*w+x+a;lv[j]=0;if(rgb)d[j*4]=d[j*4+1]=d[j*4+2]=8}on(x,y,k)})}
-  if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
+  if(two){const[lo2,hi2]=[col.b,col.i],mid=u32(blend(lo2,hi2,.42));for(let i=0;i<N;i++)o[i]=lv[i]&&soft[i]?mid:pal[lv[i]]}else if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
   sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}
   const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,w*z,h*z);
   return braille(lv,w,h,rgb?1:(n+1)/2);
@@ -304,6 +308,7 @@ function render(...a){AR=a[2]/a[3];return(pileOn()?renderPile:S.kind==='lk'?rend
 function renderTx(cv,src,sw,sh,mir,area,snap){
   const set=activeSet(),col=colNow(),[cols,rows,cw,ch]=grid(sw,sh,area);
   const W=cw*cols,H=ch*rows, A=atlas(cw,ch,set,col);
+  const inks=[[0,.42],[0,.62],[0,.85],[0,1],[.12,1],[.24,1]].map(([p,q])=>atlas(cw,ch,set,{...col,b:blend(col.b,col.i,p),i:blend(col.b,col.i,q)}).px);
   const {im,L:raw}=sample(src,cols,rows,mir),d=im.data,N=cols*rows,L=local(raw,cols,rows,.45);levels(L,snap);
   const light=parseInt(col.b.slice(1,3),16)>128, con=S.con/100, map=new Uint8ClampedArray(256);
   for(let v=0;v<256;v++){let t=(Math.max(0,(v-lo)/(hi-lo))*ev()-.5)*con+.5; map[v]=255*(light?1-t:t)}
@@ -311,7 +316,7 @@ function renderTx(cv,src,sw,sh,mir,area,snap){
   const x=cv.getContext('2d'); if(!buf||buf.width!==W||buf.height!==H)buf=x.createImageData(W,H);
   const o=new Uint32Array(buf.data.buffer),{px,lut}=A,cell=cw*ch,idx=new Uint8Array(N);
   for(let r=0,i=0;r<rows;r++)for(let c=0;c<cols;c++,i++){
-    let q=(idx[i]=lut[map[L[i]]])*cell,p=r*ch*W+c*cw;
+    const t=map[L[i]],hot=t<160||r<1||r>rows-2||c<1||c>cols-2?0:(map[L[i-1]]>150)+(map[L[i+1]]>150)+(map[L[i-cols]]>150)+(map[L[i+cols]]>150),px=inks[t<60?0:t<110?1:t<160?2:hot<3?3:t<210?4:5];let q=(idx[i]=lut[t])*cell,p=r*ch*W+c*cw;
     for(let y=0;y<ch;y++,p+=W-cw)for(let z=0;z<cw;z++)o[p++]=px[q++];
   }
   const extra=new Map();
