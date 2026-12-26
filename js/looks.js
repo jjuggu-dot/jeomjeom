@@ -1,5 +1,5 @@
-// 사진 느낌을 살리는 효과(추적, 조각, 청사진, 잔상)와 콜라주
-const LOOKS={xray:{n:'추적'},cut:{n:'조각'},cyan:{n:'청사진'},trail:{n:'잔상'}};
+// 사진 느낌을 살리는 효과(추적, 조각, 청사진)와 콜라주
+const LOOKS={xray:{n:'추적'},cut:{n:'조각'},cyan:{n:'청사진'}};
 const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const lim=(v,a=0,b=1)=>v<a?a:v>b?b:v,mixN=(a,b,k)=>a+(b-a)*k,two=v=>String(v).padStart(2,'0'),newSeed=()=>1+Math.floor(Math.random()*99999);
 // 필름 알갱이
@@ -40,7 +40,7 @@ function renderLook(cv,src0,sw,sh,mir,area,snap){
   if(S.look==='xray')people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
   scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
   const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh};if(S.ev||S.con!==115)tune(big);
-  (SUBS[S.look]||S.look==='trail'?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look]&&S.look!=='cyan')grain(x,W,H);return()=>''}
+  (SUBS[S.look]?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look]&&S.look!=='cyan')grain(x,W,H);return()=>''}
 // ---------- 추적 ----------
 // 사진은 원래 색 그대로. 큰 창 하나와 작은 상자들이 눈에 띄는 곳에 붙어 따라다니다가 순간순간 다른 곳으로 튀고, 서로 가는 선으로 이어짐
 // 상자마다 하는 일이 다름: 크게 보기, 옆자리 풍경을 끌어오기, 옅은 색, 가위표, 빈 상자. 글자는 그 자리의 실제 좌표(원본 픽셀)와 색 코드

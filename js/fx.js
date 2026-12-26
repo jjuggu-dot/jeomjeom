@@ -1,10 +1,10 @@
 // 블러, 글리치, 청사진. 종류마다 작은 셰이더 하나씩 WebGL로 그림
-const GLITCH={text:{n:'글자'},scan:{n:'스캔'},tiles:{n:'바둑판'}},BLUR={dream:{n:'꿈결'},frost:{n:'서리'},flower:{n:'꽃무늬'},strip:{n:'세로 띠'}};
-LOOKS.glitch={n:'글리치'};LOOKS.blur={n:'블러'};if(S.look==='glass'){S.look='blur';S.blur=S.glass}if(!LOOKS[S.look])S.look='xray';   // 예전에 유리를 쓰던 사람은 블러로
+const GLITCH={text:{n:'글자'},scan:{n:'스캔'},tiles:{n:'바둑판'},trail:{n:'잔상'}},BLUR={dream:{n:'꿈결'},frost:{n:'서리'},flower:{n:'꽃무늬'},strip:{n:'세로 띠'}};
+LOOKS.glitch={n:'글리치'};LOOKS.blur={n:'블러'};if(S.look==='glass'){S.look='blur';S.blur=S.glass}if(S.look==='trail'){S.look='glitch';S.glitch='trail'}if(!LOOKS[S.look])S.look='xray';   // 예전에 유리를 쓰던 사람은 블러로, 잔상은 글리치로
 // 종류를 고를 수 있는 효과들. S.glitch, S.blur에 고른 종류가 들어감
 const SUBS={glitch:GLITCH,blur:BLUR};for(const k in SUBS)if(!SUBS[k][S[k]])S[k]=Object.keys(SUBS[k])[0];
-// 사물 하나를 찾아서 거기에만 거는 것: 조각, 잔상, 글리치의 글자
-const ONE=['text'],needObj=()=>S.kind==='lk'&&(S.look==='cut'||S.look==='trail'||!!SUBS[S.look]&&ONE.includes(S[S.look]));
+// 사물 하나를 찾아서 거기에만 거는 것: 조각, 글리치의 글자와 잔상
+const ONE=['text','trail'],isTrail=()=>S.kind==='lk'&&S.look==='glitch'&&S.glitch==='trail',TRAILTIP='사물 하나를 가까이 찍을 때 잘 어울려요. 화면에서 사물을 톡 누르면 그 사물로 바뀌어요',needObj=()=>S.kind==='lk'&&(S.look==='cut'||!!SUBS[S.look]&&ONE.includes(S[S.look]));
 // ---------- 셰이더 ----------
 // C 기본 칸 크기(픽셀), U 화면 720픽셀 기준의 1픽셀, Z 무늬 배율, tk 뚝뚝 끊기며 바뀌는 시간, t 이어지는 시간, ctr 사물의 가운데, off 윤곽을 딴 뒤 사물이 움직인 만큼
 const FXH=`precision highp float;varying vec2 v;uniform sampler2D img,soft,near,mid,abc;uniform vec2 size,sst,ctr,off;uniform vec3 bgc;uniform float U,Z,C,seed,tk,t,th,who;
@@ -32,13 +32,14 @@ trail:`
  float sh=(h1(vec2(r,4.))-.5)*(7.+30.*ed)*Z,bw=(12.+16.*h1(vec2(r,8.)))*Z,x=p.x+h1(vec2(r,2.))*bw+sh,i=floor(x/bw),cx=(i+.5)*bw-h1(vec2(r,2.))*bw-sh;
  float on=step(.5,sub(vec2(cx,cy)/size)),j=h1(vec2(i,r));vec2 u=vec2(mix(cx,p.x,.4)+sh*.5+(j-.5)*9.*Z,mix(cy,p.y,.6))/size;vec3 q=mix(I(u),M(u),.25);q*=.9+.2*h1(vec2(i,r+50.));q=1.-(1.-q)*(1.-step(.9,j)*.2);
  float g=abs(fract(p.y/rh)-.5)*2.,gap=smoothstep(1.-2.6*U/rh,1.,g);q*=1.-gap*mix(.3,.78,ed);c=mix(c,q,on);`,
-// 청사진: 시아노타입이 만들어지는 순서를 그대로 계산함
+// 청사진: 시아노타입이 만들어지는 순서를 그대로 계산함. 입자(gr)는 사진 위에 얹지 않고 네거티브의 은 알갱이로 넣어서, 중간 밝기에서 가장 잘 보이고 짙은 남색과 종이색에서는 잦아듦
 // 1 사진으로 네거티브를 만듦(밝은 곳일수록 짙음) 2 종이에 대고 햇빛을 쬠. 네거티브가 옅은 곳으로 빛이 많이 지나감 3 빛을 받은 만큼 철염이 프러시안 블루로 바뀌고, 많이 바뀔수록 더디게 바뀜
 // 4 물에 씻으면 빛을 못 받은 곳은 종이색으로 남음 5 염료는 빨강을 가장 많이, 파랑을 가장 적게 삼키므로 옅으면 하늘빛, 짙으면 남색. ctr은 사진의 어두운 끝과 밝은 끝
 cyan:`
+ float gz=max(1.15,1.75*Z),fr=floor(t*12.);vec2 go=vec2(fr*17.3,fr*9.1),gp=mat2(.8,.6,-.6,.8)*p;float gr=(vn(gp/gz+go)-.5)+(vn(gp.yx/(gz*2.3)+go.yx+40.)-.5)*.75+(h1(floor(p/max(1.,U))+go)-.5)*.3;
  float f=1.1*U;vec3 q=I(v)*.4+(I(v+vec2(f,0.)/size)+I(v-vec2(f,0.)/size)+I(v+vec2(0.,f)/size)+I(v-vec2(0.,f)/size))*.15;
  float l=pow(dot(pow(q,vec3(2.2)),vec3(.24,.6,.16)),1./2.2),t=clamp((l-ctr.x)/(ctr.y-ctr.x),0.,1.);t=clamp(t+dot(I(v)-M(v),Y)*mix(.25,.9,clamp((U/Z-.35)/1.6,0.,1.)),0.,1.);
- float neg=.02+t*1.5,sun=3.4*pow(10.,-neg),coat=1.+(vn(p/(210.*U))-.5)*.16+(h1(floor(p/max(1.,1.2*U)))-.5)*.17,blue=1.-exp(-sun*coat);
+ float neg=.02+t*1.5+gr*(.1+.72*t*(1.15-t)),sun=3.4*pow(10.,-neg),coat=1.+(vn(p/(210.*U))-.5)*.16,blue=1.-exp(-sun*coat);
  c=pow(pow(vec3(.957,.945,.902),vec3(2.2))*pow(vec3(10.),-blue*vec3(2.25,1.5,.84)),vec3(1./2.2));`,
 // 뿌연 유리. 화면 전체가 고르게 뿌옇게 퍼짐. 불빛은 조금 더 크게 번지고, 형태는 알아보일 만큼만 흐림. 무늬를 덧칠하지 않음
 frost:`
@@ -97,7 +98,7 @@ let ob=null,obJob=null,obMs=150,obBusy=false,obT=0,obId=0,obPen=null,obN=0,OBJ=n
 function obHire(){return obJob??=new Promise(done=>{const quit=e=>{if(ob===false)return;console.warn(e);ob?.terminate();ob=false;clearTimeout(late);for(const f of obWait.values())f(null);obWait.clear();obBusy=false;done(false);obJob=Promise.resolve(false);if(src.k==='live')say('사물을 찾는 기능을 받지 못해 짐작으로 그려요',4000)},late=setTimeout(()=>quit('object timeout'),40000);
   try{if(!window.OffscreenCanvas?.prototype.transferToImageBitmap)throw'no offscreen';obPen=new OffscreenCanvas(2,2).getContext('2d');ob=new Worker('js/object.js')}catch(e){return quit(e)}
   if(src.k==='live')say('사물을 찾는 기능을 받고 있어요. 처음 한 번만 받아요',8000);ob.onerror=e=>quit(e.message);
-  ob.onmessage=({data:r})=>{if(r.hi)return ob.postMessage({load:[OP,OPM]});if(r.fail)return quit(r.fail);if(r.ready){clearTimeout(late);if(src.k==='live'&&needObj())say('바꾸고 싶은 사물을 톡 누르면 그 사물로 바뀌어요',4500);return done(true)}const f=obWait.get(r.id);obWait.delete(r.id);if(r.err)console.warn(r.err);f?.(r)}})}
+  ob.onmessage=({data:r})=>{if(r.hi)return ob.postMessage({load:[OP,OPM]});if(r.fail)return quit(r.fail);if(r.ready){clearTimeout(late);if(src.k==='live'&&needObj())say(isTrail()?TRAILTIP:'바꾸고 싶은 사물을 톡 누르면 그 사물로 바뀌어요',4500);return done(true)}const f=obWait.get(r.id);obWait.delete(r.id);if(r.err)console.warn(r.err);f?.(r)}})}
 function obAsk(el,ar,pt,sure,put){const w=ar>1?512:Math.max(8,Math.round(512*ar)),h=ar>1?Math.max(8,Math.round(512/ar)):512;if(obPen.canvas.width!==w||obPen.canvas.height!==h){obPen.canvas.width=w;obPen.canvas.height=h}put?put(obPen,w,h):obPen.drawImage(el,0,0,w,h);
   const bm=obPen.canvas.transferToImageBitmap(),id=++obId;return new Promise(f=>{obWait.set(id,f);ob.postMessage({id,bm,w,h,pt,sure},[bm])})}
 function obKeep(a,who,L,hand){if(!a)return;obMs+=(a.ms-obMs)*.3;const r=a.r;OBJ=r?{src:who,o:r.o,w:a.w,h:a.h,x:r.x,y:r.y,px:r.px,py:r.py,c:r.c,L,dx:0,dy:0,hand}:{src:who,o:new Uint8Array(4),w:2,h:2,x:.5,y:.5,none:true,L:null,dx:0,dy:0}}
@@ -123,7 +124,7 @@ function drift(o){const{gw,gh,L}=LK;if(o.none)return;if(!o.L||o.L.length!==L.len
 function guess(fresh,frz){const{gw,gh}=LK,b=edgeTone(),n=nearMap(fresh,frz);let q=0,cx=0,cy=0,s=0;for(let i=0;i<gw*gh;i++)q+=n[i*4];const th=lim(q/(gw*gh*255)*.95,.13,.5);for(let y=0,i=0;y<gh;y++)for(let x=0;x<gw;x++,i++){const v=Math.max(0,n[i*4]/255-th);cx+=x/gw*v;cy+=y/gh*v;s+=v}
   return{o:n,w:gw,h:gh,who:0,th,x:s?cx/s:.5,y:s?cy/s:.5,dx:0,dy:0,bg:b.map(v=>v/255)}}
 const NONE={o:new Uint8Array(4),w:2,h:2,who:1,th:.5,x:.5,y:.5,dx:0,dy:0};
-function target(fresh,frz,snap){if(!needObj())return NONE;if(faceFix||ob===false)return guess(fresh,frz);if(!snap&&!conv)obLive();if(OBJ?.src!==src||OBJ.none&&S.look==='trail')return S.look==='trail'?guess(fresh,frz):NONE;if(src.k!=='image')drift(OBJ);return{...OBJ,who:1,th:.5}}
+function target(fresh,frz,snap){if(!needObj())return NONE;if(faceFix||ob===false)return guess(fresh,frz);if(!snap&&!conv)obLive();if(OBJ?.src!==src||OBJ.none&&isTrail())return isTrail()?guess(fresh,frz):NONE;if(src.k!=='image')drift(OBJ);return{...OBJ,who:1,th:.5}}
 function fx({x,W,H,U,fresh,frz,snap,cy}){
   const k=SUBS[S.look]?S[S.look]:S.look,G=glassGL();if(!G)return x.drawImage(big,0,0,W,H);const{c,g}=G,{p,u}=fxProg(G,k);g.useProgram(p);if(c.width!==W||c.height!==H){c.width=W;c.height=H;g.viewport(0,0,W,H)}
   const w=Math.round(W/3),h=Math.round(H/3),w2=Math.max(4,Math.round(W/16)),h2=Math.max(4,Math.round(H/16)),m=fitC(softC,w,h),a=fitC(softA,w2*2,h2*2),b=fitC(softB,w2,h2);m.drawImage(big,0,0,w,h);a.drawImage(softC,0,0,w2*2,h2*2);b.drawImage(softA,0,0,w2,h2);
