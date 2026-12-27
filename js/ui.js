@@ -1,7 +1,7 @@
 // 예시 화면, 아이콘, 화면 상태, 카메라, 앨범, 사진 촬영
 // ---------- 예시 화면 ----------
-const dimg=new Image(),dvid=Object.assign(document.createElement('video'),{muted:true,loop:true,playsInline:true});dimg.src='assets/demo.jpg';
-dvid.setAttribute('playsinline','');dvid.src='assets/demo.mp4';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const dimg=new Image(),dvid=Object.assign(document.createElement('video'),{muted:true,loop:true,playsInline:true});dimg.src='assets/demo.jpg'+VER;
+dvid.setAttribute('playsinline','');dvid.src='assets/demo.mp4?v=2';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const demo=()=>dvid.readyState>1&&!dvid.paused?dvid:dimg.complete&&dimg.naturalWidth?dimg:null,playDemo=()=>{if(!calm)dvid.play().catch(()=>{})};
 
 // ---------- 픽셀 아이콘 ----------
@@ -139,7 +139,7 @@ async function openVideo(f,url){
 }
 function size(){
   if(src.k==='image')return[src.el,src.w,src.h];
-  const e=src.k==='demo'?demo():src.el,w=src.k==='demo'?480:e.videoWidth,h=src.k==='demo'?640:e.videoHeight;if(rec)return[e,rec.w,rec.h];
+  const e=src.k==='demo'?demo():src.el,w=src.k==='demo'?1080:e.videoWidth,h=src.k==='demo'?1440:e.videoHeight;if(rec)return[e,rec.w,rec.h];
   if(src.k==='video'||!w)return[e,w,h];
   const sc=$('scr').clientWidth/$('scr').clientHeight,ar=S.ratio==='1:1'?1:S.ratio==='3:4'?(sc>1?4/3:.75):Math.min(2.4,Math.max(.42,sc));return w/h>ar?[e,Math.round(h*ar),h]:[e,w,Math.round(w/ar)];
 }
@@ -169,5 +169,5 @@ async function develop(){const n=++dev,[e,w,h]=size();if(src.pile)await pileRead
   c.toBlob(b=>{if(n!==dev||src.k!=='image')return;if(b)show(b,'png',t);else{leave();say('사진을 만들지 못했어요. 세밀도를 낮춰 보세요',5000)}},'image/png')}
 function photo(){ // 찍은 순간을 그대로 보관해서, 찍은 뒤에도 무늬와 색을 바꿀 수 있게 함
   const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);const c=mk(w,h),x=c.getContext('2d');if(src.mir)x.setTransform(-1,0,0,1,w,0);x.drawImage(e,...crop(e,w/h),0,0,w,h);
-  held=src;nap();src={k:'image',el:c,w,h};develop();
+  held=src;nap();const me=src={k:'image',el:c,w,h};c.toBlob(b=>me.orig=b,'image/jpeg',.95);develop();   // orig: 저장할 때 함께 내보낼 원본. 누른 뒤에 만들면 공유 창이 안 열릴 수 있어 미리 만들어 둠
 }

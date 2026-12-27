@@ -63,19 +63,20 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.repeat||e.metaK
 let dl=null;
 if(window.claude?.use)claude.use('downloads').then(d=>dl=d);
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),safari=ios&&(/Safari\//.test(navigator.userAgent)||navigator.standalone===true); // 홈 화면에서 열면 이름에 Safari가 없음
-async function save(name,data,toPhotos){
+async function save(name,data,toPhotos,orig){
+  const raw=orig&&new File([orig],name.replace(/\.\w+$/,'-원본.jpg'),{type:'image/jpeg'});   // 카메라로 찍은 사진은 효과 사진과 원본을 함께 저장
   if(toPhotos){
     const f=new File([data],name,{type:data.type});                // 공유 시트가 허용되는 곳에서는 '이미지 저장', '비디오 저장'으로 갤러리에 바로
-    try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e?.name==='AbortError')return false}
+    try{if(raw&&navigator.canShare?.({files:[f,raw]})){await navigator.share({files:[f,raw]});return}if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e?.name==='AbortError')return false}
     if(safari&&made.ext==='png')return say("사진을 꾹 누르고 '사진 앱에 저장'을 고르세요",9000);
   }
-  if(!dl&&!window.claude?.use){const e=document.createElement('a');e.href=URL.createObjectURL(new Blob([data]));e.download=name;e.click();setTimeout(()=>URL.revokeObjectURL(e.href),9000);return say('저장했어요',3000)}
+  if(!dl&&!window.claude?.use){const put=(n,d)=>{const e=document.createElement('a');e.href=URL.createObjectURL(new Blob([d]));e.download=n;e.click();setTimeout(()=>URL.revokeObjectURL(e.href),9000)};put(name,data);if(raw)setTimeout(()=>put(raw.name,raw),400);return say(raw?'효과 사진과 원본을 저장했어요':'저장했어요',3000)}
   if(!dl)return say('Safari에서 열면 저장할 수 있어요');
-  try{await dl.save({filename:name,data});say(toPhotos&&safari?"받은 파일을 열고 공유 버튼에서 '비디오 저장'을 누르면 갤러리에 들어가요":'저장했어요',toPhotos&&safari?12000:4000)}
+  try{await dl.save({filename:name,data});if(raw)await dl.save({filename:raw.name,data:raw});say(toPhotos&&safari?"받은 파일을 열고 공유 버튼에서 '비디오 저장'을 누르면 갤러리에 들어가요":'저장했어요',toPhotos&&safari?12000:4000)}
   catch(e){say(e?.code==='declined'?'저장을 취소했어요':e?.code==='rate_limited'?'잠시 뒤에 다시 눌러 주세요':'저장하지 못했어요. Safari에서 열어 보세요')}
 }
 $('wide').onclick=wideTurn;$('undo').onclick=()=>{if(!blueOn())return pileUndo();if(!BLUE.busy){BLUE.shots.pop();say('');ui()}};$('pdone').onclick=()=>blueOn()?blueDone():pileDone();$('mixBtn').onclick=pileShuffle;
-$('save').onclick=async()=>{if(stale)return startFile();const p=src.pile?PILE:src.blue?BLUE:{};if(await save(made.name+'.'+made.ext,made.blob,true)!==false)p.saved=true};
+$('save').onclick=async()=>{if(stale)return startFile();const p=src.pile?PILE:src.blue?BLUE:{};if(await save(made.name+'.'+made.ext,made.blob,true,made.ext==='png'&&src.orig)!==false)p.saved=true};
 $('txt').onclick=()=>save(made.name+'.txt',made.text);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(made.text);say('글자를 복사했어요',4000)}catch{say('복사하지 못했어요. txt로 저장해 주세요',5000)}};
 
