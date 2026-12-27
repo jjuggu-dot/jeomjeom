@@ -4,10 +4,10 @@ LOOKS.glitch={n:'글리치'};LOOKS.blur={n:'블러'};if(S.look==='glass'){S.look
 // 종류를 고를 수 있는 효과들. S.glitch, S.blur에 고른 종류가 들어감
 const SUBS={glitch:GLITCH,blur:BLUR};for(const k in SUBS)if(!SUBS[k][S[k]])S[k]=Object.keys(SUBS[k])[0];
 // 사물 하나를 찾아서 거기에만 거는 것: 조각, 글리치의 글자와 잔상
-const ONE=['text','trail'],isTrail=()=>S.kind==='lk'&&S.look==='glitch'&&S.glitch==='trail',TRAILTIP='사물 하나를 가까이 찍을 때 잘 어울려요. 화면에서 사물을 톡 누르면 그 사물로 바뀌어요',needObj=()=>S.kind==='lk'&&(S.look==='cut'||S.look==='cyan'||!!SUBS[S.look]&&ONE.includes(S[S.look]));
+const ONE=['text','trail'],isTrail=()=>S.kind==='lk'&&S.look==='glitch'&&S.glitch==='trail',TRAILTIP='사물 하나를 가까이 찍을 때 잘 어울려요. 화면에서 사물을 톡 누르면 그 사물로 바뀌어요',needObj=()=>!src.blue&&S.kind==='lk'&&(S.look==='cut'||S.look==='cyan'||!!SUBS[S.look]&&ONE.includes(S[S.look]));
 // ---------- 셰이더 ----------
 // C 기본 칸 크기(픽셀), U 화면 720픽셀 기준의 1픽셀, Z 무늬 배율, tk 뚝뚝 끊기며 바뀌는 시간, t 이어지는 시간, ctr 사물의 가운데, off 윤곽을 딴 뒤 사물이 움직인 만큼
-const FXH=`precision highp float;varying vec2 v;uniform sampler2D img,soft,near,mid,abc;uniform vec2 size,sst,ctr,off,lv;uniform vec3 bgc;uniform float U,Z,C,seed,tk,t,th,who,K;
+const FXH=`precision highp float;varying vec2 v;uniform sampler2D img,soft,near,mid,abc,sheet;uniform vec2 size,sst,ctr,off,lv,sf;uniform vec3 bgc;uniform float U,Z,C,seed,tk,t,th,who,K,bare;
 const vec3 Y=vec3(.3,.59,.11);
 float h1(vec2 p){p=fract(p*vec2(.1031,.1137)+seed*.013);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.7);}
 float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}
@@ -20,6 +20,15 @@ float sub(vec2 u){vec2 q=clamp(u-off,.002,.998);if(u.x<0.||u.x>1.||u.y<0.||u.y>1
 vec3 Rf(vec2 o,float r){vec3 s=vec3(0.);vec2 a=v+o*1.035/size,b=v+o/size,e=v+o*.965/size;for(int i=0;i<7;i++){float f=float(i),k=f*2.4;vec2 d=vec2(cos(k),sin(k))*sqrt(f/6.)*r/size;s+=vec3(I(a+d).r,I(b+d).g,I(e+d).b);}return s/7.;}
 void main(){vec2 p=v*size;vec3 c;
 `;
+// 청사진의 사물 한 겹
+const LAYER=`
+ float tm=t,f=1.1*U;vec3 q=I(v)*.4+(I(v+vec2(f,0.)/size)+I(v-vec2(f,0.)/size)+I(v+vec2(0.,f)/size)+I(v-vec2(0.,f)/size))*.15;
+ float l=pow(dot(pow(q,vec3(2.2)),vec3(.24,.6,.16)),1./2.2),s=clamp((l-lv.x)/(lv.y-lv.x),0.,1.),dt=dot(I(v)-M(v),Y);s=clamp(s+dt*.9,0.,1.);
+ vec2 sv=(v-.5)*sf+.5;vec2 old=sv.x<0.||sv.y<0.||sv.x>1.||sv.y>1.?vec2(0.):texture2D(sheet,sv).rg;
+ float m=0.,near=0.,cv=old.g;if(K>0.){float lift=mix(1.2,5.,smoothstep(.35,.75,vn(p/(120.*U)+seed)));for(int i=0;i<8;i++){float a=float(i)*2.4,r=sqrt((float(i)+.5)/8.);vec2 d=vec2(cos(a),sin(a))*r*U/size;m+=sub(v+d*lift);near+=sub(v+d*40.);}m/=8.;near/=8.;}
+ float t=max(old.r,.05*vn(p/(260.*U)+7.)+.05*near*K);
+ // 겹친 자리는 둘 다 비쳐 보이고, 새로 놓인 사물 둘레는 살짝 눌려 앞뒤가 보임
+ t*=1.-.3*old.g*near*(1.-m)*K;float inn=clamp(.5+.52*pow(s,.75)+dt*.8,0.,1.);t=mix(t,mix(inn,inn*.7+old.r*.3,old.g),m*K);t=max(t,s*bare*(1.-K)*(1.-old.g));cv=max(cv,m*K);`;
 const FXS={
 // 잔상: 까만 바탕에 사물만 남김. 사물은 얇은 가로줄로 나뉘고 줄마다 작은 벽돌로 끊겨 윤곽이 들쭉날쭉함. 뒤로는 사물을 비스듬히 가른 선의 색이 화면 끝까지 길게 늘어남
 // d 늘어나는 방향, n 그와 직각, b 선 위의 자리. 벽돌은 가운데의 색을 거의 그대로 쓰고 가장자리로 갈수록 틈이 짙고 줄이 더 어긋남
@@ -32,16 +41,15 @@ trail:`
  float sh=(h1(vec2(r,4.))-.5)*(7.+30.*ed)*Z,bw=(12.+16.*h1(vec2(r,8.)))*Z,x=p.x+h1(vec2(r,2.))*bw+sh,i=floor(x/bw),cx=(i+.5)*bw-h1(vec2(r,2.))*bw-sh;
  float on=step(.5,sub(vec2(cx,cy)/size)),j=h1(vec2(i,r));vec2 u=vec2(mix(cx,p.x,.4)+sh*.5+(j-.5)*9.*Z,mix(cy,p.y,.6))/size;vec3 q=mix(I(u),M(u),.25);q*=.9+.2*h1(vec2(i,r+50.));q=1.-(1.-q)*(1.-step(.9,j)*.2);
  float g=abs(fract(p.y/rh)-.5)*2.,gap=smoothstep(1.-2.6*U/rh,1.,g);q*=1.-gap*mix(.3,.78,ed);c=mix(c,q,on);`,
-// 청사진: 시아노타입이 만들어지는 순서를 그대로 계산함. 입자(gr)는 사진 위에 얹지 않고 네거티브의 은 알갱이로 넣어서, 중간 밝기에서 가장 잘 보이고 짙은 남색과 종이색에서는 잦아듦
-// 종이 위에 놓인 사물은 햇빛을 가리므로 그 자리가 종이색으로 하얗게 비고, 가리지 않은 둘레는 짙게 파래짐(포토그램). m이 가린 정도, K는 사물을 찾았는지. 얇은 곳은 빛이 새어 사물 속 명암이 옅은 파랑으로 남음. 뒤집는 것이 아니라 밝은 곳은 그대로 밝음
-// 1 사진으로 네거티브를 만듦(밝은 곳일수록 짙음) 2 종이에 대고 햇빛을 쬠. 네거티브가 옅은 곳으로 빛이 많이 지나감 3 빛을 받은 만큼 철염이 프러시안 블루로 바뀌고, 많이 바뀔수록 더디게 바뀜
+// 청사진: 시아노타입이 만들어지는 순서를 그대로 계산함. 파란 종이에 찾은 사물만 하얗게 남고 배경은 사라짐. 먼저 찍은 사물(sheet)이 있으면 그 위에 겹쳐짐
+// 종이 위에 놓인 사물은 햇빛을 가리므로 그 자리가 종이색으로 하얗게 비고, 가리지 않은 둘레는 짙게 파래짐(포토그램). 얇은 곳은 빛이 새어 사물 속 명암이 옅은 파랑으로 남음. 뒤집는 것이 아니라 밝은 곳은 그대로 밝음
+// t 빛을 가린 정도, cv 사물이 놓인 정도, m 지금 사물, K 사물을 찾았는지, bare 사물이 없을 때 장면을 얼마나 보일지, sf 겹친 종이의 비율을 맞추는 배율
+// plate는 겹쳐 찍을 때 t와 cv만 담아 두는 판. cyan은 그것을 종이에 인화함. 입자(gr)는 사진 위에 얹지 않고 네거티브의 은 알갱이로 넣어서, 중간 밝기에서 가장 잘 보임
+// 1 네거티브(t가 클수록 짙음) 2 햇빛. 네거티브가 옅은 곳으로 빛이 많이 지나감 3 빛을 받은 만큼 철염이 프러시안 블루로 바뀌고, 많이 바뀔수록 더디게 바뀜
 // 4 물에 씻으면 빛을 못 받은 곳은 종이색으로 남음 5 염료는 빨강을 가장 많이, 파랑을 가장 적게 삼키므로 옅으면 하늘빛, 짙으면 남색. lv는 사진의 어두운 끝과 밝은 끝
-cyan:`
- float gz=max(.92,1.4*Z),fr=floor(t*12.);vec2 go=vec2(fr*17.3,fr*9.1),gp=mat2(.8,.6,-.6,.8)*p;float gr=(vn(gp/gz+go)-.5)+(vn(gp.yx/(gz*2.3)+go.yx+40.)-.5)*.75+(h1(floor(p/max(1.,.8*U))+go)-.5)*.3;
- float f=1.1*U;vec3 q=I(v)*.4+(I(v+vec2(f,0.)/size)+I(v-vec2(f,0.)/size)+I(v+vec2(0.,f)/size)+I(v-vec2(0.,f)/size))*.15;
- float l=pow(dot(pow(q,vec3(2.2)),vec3(.24,.6,.16)),1./2.2),t=clamp((l-lv.x)/(lv.y-lv.x),0.,1.),dt=dot(I(v)-M(v),Y);t=clamp(t+dt*.9,0.,1.);
- if(K>0.){float lift=mix(1.5,8.,smoothstep(.35,.75,vn(p/(120.*U)+seed))),m=0.,near=0.;for(int i=0;i<8;i++){float a=float(i)*2.4,r=sqrt((float(i)+.5)/8.);vec2 d=vec2(cos(a),sin(a))*r*U/size;m+=sub(v+d*lift);near+=sub(v+d*46.);}m/=8.;near/=8.;
-  float inn=clamp(.6+.42*pow(t,.7)+dt*.7,0.,1.),out_=t*.3*(.75+.5*vn(p/(260.*U)+7.))+.1*near;t=mix(t,mix(out_,inn,m),K);}
+plate:LAYER+` c=vec3(t,cv,0.);`,
+cyan:LAYER+`
+ float gz=max(.92,1.4*Z),fr=floor(tm*12.);vec2 go=vec2(fr*17.3,fr*9.1),gp=mat2(.8,.6,-.6,.8)*p;float gr=(vn(gp/gz+go)-.5)+(vn(gp.yx/(gz*2.3)+go.yx+40.)-.5)*.75+(h1(floor(p/max(1.,.8*U))+go)-.5)*.3;
  float neg=.02+t*1.5+gr*(.1+.72*t*(1.15-t)),sun=3.4*pow(10.,-neg),coat=1.+(vn(p/(210.*U))-.5)*.16,blue=1.-exp(-sun*coat);
  c=pow(pow(vec3(.957,.945,.902),vec3(2.2))*pow(vec3(10.),-blue*vec3(2.25,1.5,.84)),vec3(1./2.2));`,
 // 색연필: 파스텔 가루로 그린 그림. 질감 그림을 얹지 않고, 알갱이마다 조금 다른 자리의 색을 떠 와서 형태 자체가 가루로 그려지게 함. lv는 사진의 어두운 끝과 밝은 끝
@@ -109,8 +117,8 @@ dream:`
 const fxP={};let fxG=null;
 function fxProg(G,k){if(fxG!==G){fxG=G;for(const i in fxP)delete fxP[i]}if(fxP[k])return fxP[k];const{g}=G,p=g.createProgram();
   for(const[t,s]of[[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FXH+FXS[k]+'\n gl_FragColor=vec4(clamp(c,0.,1.),1.);}']]){const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS)&&!g.isContextLost())throw Error(k+' '+g.getShaderInfoLog(o));g.attachShader(p,o)}
-  g.bindAttribLocation(p,G.a,'p');g.linkProgram(p);g.useProgram(p);const u={};for(const n of['img','soft','near','mid','size','sst','ctr','off','bgc','U','Z','C','seed','tk','t','th','who','lv','K'])u[n]=g.getUniformLocation(p,n);
-  g.uniform1i(u.img,0);g.uniform1i(u.soft,1);g.uniform1i(u.near,3);g.uniform1i(u.mid,4);if(k==='text'){g.uniform1i(g.getUniformLocation(p,'abc'),5);abcTex(g)}return fxP[k]={p,u}}
+  g.bindAttribLocation(p,G.a,'p');g.linkProgram(p);g.useProgram(p);const u={};for(const n of['img','soft','near','mid','size','sst','ctr','off','bgc','U','Z','C','seed','tk','t','th','who','lv','K','sf','bare'])u[n]=g.getUniformLocation(p,n);
+  g.uniform1i(u.img,0);g.uniform1i(u.soft,1);g.uniform1i(u.near,3);g.uniform1i(u.mid,4);g.uniform1i(g.getUniformLocation(p,'sheet'),2);if(k==='text'){g.uniform1i(g.getUniformLocation(p,'abc'),5);abcTex(g)}return fxP[k]={p,u}}
 // 글자 그림표: 잉크가 적은 글자부터 16×4칸
 function abcTex(g){const cs=[..." .`'-,:_;~\"!^|\\/i()<>+=*?1l[]{}rjtfcvxzsJLYunoeaCTU7IXZkhqpdbO0QmwM#&%8B$W@"],n=cs.length,W=32,H=64,c=mk(W,H*n),x=c.getContext('2d',{willReadFrequently:true}),set=(x,g,a,b)=>{x.save();x.translate(a+W/2,b+H/2);x.scale(1,1.12);x.fillText(g,0,2);x.restore()};x.font='600 50px '+FONT;x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
   const ink=cs.map((q,i)=>{set(x,q,0,i*H);const d=x.getImageData(0,i*H,W,H).data;let s=0;for(let p=3;p<d.length;p+=4)s+=d[p];return[s,q]}).sort((a,b)=>a[0]-b[0]).map(v=>v[1]),t=mk(512,256),z=t.getContext('2d');z.fillStyle='#000';z.fillRect(0,0,512,256);z.font=x.font;z.fillStyle='#fff';z.textAlign='center';z.textBaseline='middle';for(let i=0;i<64;i++)set(z,ink[Math.round(i*(n-1)/63)],i%16*W,(i>>4)*H);
@@ -122,7 +130,7 @@ let ob=null,obJob=null,obMs=150,obBusy=false,obT=0,obId=0,obPen=null,obN=0,OBJ=n
 function obHire(){return obJob??=new Promise(done=>{const quit=e=>{if(ob===false)return;console.warn(e);ob?.terminate();ob=false;clearTimeout(late);for(const f of obWait.values())f(null);obWait.clear();obBusy=false;done(false);obJob=Promise.resolve(false);if(src.k==='live')say('사물을 찾는 기능을 받지 못해 짐작으로 그려요',4000)},late=setTimeout(()=>quit('object timeout'),40000);
   try{if(!window.OffscreenCanvas?.prototype.transferToImageBitmap)throw'no offscreen';obPen=new OffscreenCanvas(2,2).getContext('2d');ob=new Worker('js/object.js')}catch(e){return quit(e)}
   if(src.k==='live')say('사물을 찾는 기능을 받고 있어요. 처음 한 번만 받아요',8000);ob.onerror=e=>quit(e.message);
-  ob.onmessage=({data:r})=>{if(r.hi)return ob.postMessage({load:[OP,OPM]});if(r.fail)return quit(r.fail);if(r.ready){clearTimeout(late);if(src.k==='live'&&needObj())say(isTrail()?TRAILTIP:'바꾸고 싶은 사물을 톡 누르면 그 사물로 바뀌어요',4500);return done(true)}const f=obWait.get(r.id);obWait.delete(r.id);if(r.err)console.warn(r.err);f?.(r)}})}
+  ob.onmessage=({data:r})=>{if(r.hi)return ob.postMessage({load:[OP,OPM]});if(r.fail)return quit(r.fail);if(r.ready){clearTimeout(late);if(src.k==='live'&&needObj())say(isTrail()?TRAILTIP:blueOn()?BLUETIP:'바꾸고 싶은 사물을 톡 누르면 그 사물로 바뀌어요',4500);return done(true)}const f=obWait.get(r.id);obWait.delete(r.id);if(r.err)console.warn(r.err);f?.(r)}})}
 function obAsk(el,ar,pt,sure,put){const w=ar>1?512:Math.max(8,Math.round(512*ar)),h=ar>1?Math.max(8,Math.round(512/ar)):512;if(obPen.canvas.width!==w||obPen.canvas.height!==h){obPen.canvas.width=w;obPen.canvas.height=h}put?put(obPen,w,h):obPen.drawImage(el,0,0,w,h);
   const bm=obPen.canvas.transferToImageBitmap(),id=++obId;return new Promise(f=>{obWait.set(id,f);ob.postMessage({id,bm,w,h,pt,sure},[bm])})}
 // 윤곽이 얼마나 흐릿한지. 야경처럼 사물 하나로 묶이지 않는 장면은 애매한 칸이 많음
@@ -138,7 +146,7 @@ async function prepObj(el,w,h,fresh){const still=src.k==='image';if(still&&OBJ?.
   const a=await obAsk(el,w/h,pt,hand,(x,W,H)=>place(x,el,W,H,false));if(src===who)obKeep(a,who,null,hand)}
 // 화면을 톡 누르면 그 자리의 사물로 바꿈
 let obTap=0,obPick=0;   // 고르는 동안에는 저절로 찾기를 멈춰서, 먼저 있던 사물이 덮어쓰지 않게 함
-async function pickAt(u,v){if(pileOn()||!needObj()||!await obHire())return;obTap++;obPick++;const who=src,[e,w,h]=size(),live=src.k!=='image',a=await obAsk(live?big:e,w/h,[u,v],true,live?null:(x,W,H)=>place(x,e,W,H,false)).finally(()=>obPick--);
+async function pickAt(u,v){if(pileOn()||BLUE.busy||!needObj()||!await obHire())return;obTap++;obPick++;const who=src,[e,w,h]=size(),live=src.k!=='image',a=await obAsk(live?big:e,w/h,[u,v],true,live?null:(x,W,H)=>place(x,e,W,H,false)).finally(()=>obPick--);
   if(src!==who)return;if(!a?.r||a.r.c<.002)return say('여기서는 사물을 찾지 못했어요',1800);obKeep(a,who,live?LK.L:null,true);if(!live)develop();else say('이 사물로 바꿨어요',1200)}
 // 윤곽을 딴 장면과 지금 장면을 견줘 사물이 얼마나 움직였는지 잼
 function drift(o){const{gw,gh,L}=LK;if(o.none)return;if(!o.L||o.L.length!==L.length){o.L=L;o.pt=null}if(o.L===L)return;
@@ -152,10 +160,10 @@ function guess(fresh,frz){const{gw,gh}=LK,b=edgeTone(),n=nearMap(fresh,frz);let 
 const NONE={o:new Uint8Array(4),w:2,h:2,who:1,th:.5,x:.5,y:.5,dx:0,dy:0};
 function target(fresh,frz,snap){if(!needObj())return NONE;if(faceFix||ob===false)return guess(fresh,frz);if(!snap&&!conv)obLive();if(OBJ?.src!==src||OBJ.none&&isTrail())return isTrail()?guess(fresh,frz):NONE;if(src.k!=='image')drift(OBJ);return{...OBJ,who:1,th:.5}}
 function fx({x,W,H,U,fresh,frz,snap,cy}){
-  const k=SUBS[S.look]?S[S.look]:S.look,G=glassGL();if(!G)return x.drawImage(big,0,0,W,H);const{c,g}=G,{p,u}=fxProg(G,k);g.useProgram(p);if(c.width!==W||c.height!==H){c.width=W;c.height=H;g.viewport(0,0,W,H)}
+  const k=cy?.k||(SUBS[S.look]?S[S.look]:S.look),G=glassGL();if(!G)return x.drawImage(big,0,0,W,H);const{c,g}=G,{p,u}=fxProg(G,k);g.useProgram(p);if(c.width!==W||c.height!==H){c.width=W;c.height=H;g.viewport(0,0,W,H)}
   const w=Math.round(W/3),h=Math.round(H/3),w2=Math.max(4,Math.round(W/16)),h2=Math.max(4,Math.round(H/16)),m=fitC(softC,w,h),a=fitC(softA,w2*2,h2*2),b=fitC(softB,w2,h2);m.drawImage(big,0,0,w,h);a.drawImage(softC,0,0,w2*2,h2*2);b.drawImage(softA,0,0,w2,h2);
-  const up=(i,el)=>{g.activeTexture(g.TEXTURE0+i);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,el)};up(0,big);up(1,softB);up(4,softC);
+  const up=(i,el)=>{g.activeTexture(g.TEXTURE0+i);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,el)};up(0,big);up(1,softB);up(4,softC);if(cy){const o=cy.old||blank;if(G.old!==o){G.old=o;up(2,o)}}   // 겹쳐 둔 종이는 바뀔 때만 올림
   const q=cy||target(fresh,frz,snap),F=q.who?g.LUMINANCE:g.RGBA;g.activeTexture(g.TEXTURE3);g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texImage2D(g.TEXTURE_2D,0,F,q.w,q.h,0,F,g.UNSIGNED_BYTE,q.o);
-  const f=(PLAIN.includes(S.look)?PAR.det[2]:S.det)/80,t=LK.t%600;g.uniform2f(u.size,W,H);g.uniform2f(u.sst,1/w2,1/h2);g.uniform2f(u.ctr,q.x+q.dx,q.y+q.dy);g.uniform2f(u.off,q.dx,q.dy);g.uniform3f(u.bgc,...(q.bg||[0,0,0]));g.uniform1f(u.U,U);g.uniform1f(u.Z,(faceFix?W/720*2.6:U)/f);g.uniform1f(u.C,46*U/f);g.uniform1f(u.seed,LK.seed%97);g.uniform1f(u.tk,calm?0:Math.floor(t*4));g.uniform1f(u.t,calm?0:t);g.uniform1f(u.th,q.th);g.uniform1f(u.who,q.on??q.who);g.uniform2f(u.lv,...(q.lv||[0,1]));g.uniform1f(u.K,q.K||0);
+  const f=(PLAIN.includes(S.look)?PAR.det[2]:S.det)/80,t=LK.t%600;g.uniform2f(u.size,W,H);g.uniform2f(u.sst,1/w2,1/h2);g.uniform2f(u.ctr,q.x+q.dx,q.y+q.dy);g.uniform2f(u.off,q.dx,q.dy);g.uniform3f(u.bgc,...(q.bg||[0,0,0]));g.uniform1f(u.U,U);g.uniform1f(u.Z,(faceFix?W/720*2.6:U)/f);g.uniform1f(u.C,46*U/f);g.uniform1f(u.seed,LK.seed%97);g.uniform1f(u.tk,calm?0:Math.floor(t*4));g.uniform1f(u.t,calm?0:t);g.uniform1f(u.th,q.th);g.uniform1f(u.who,q.on??q.who);g.uniform2f(u.lv,...(q.lv||[0,1]));g.uniform1f(u.K,q.K||0);g.uniform2f(u.sf,...(q.sf||[1,1]));g.uniform1f(u.bare,q.bare||0);
   g.drawArrays(g.TRIANGLES,0,3);x.drawImage(c,0,0)}
-const softC=mk(2,2);
+const softC=mk(2,2),blank=mk(2,2);blank.getContext('2d').fillRect(0,0,2,2);

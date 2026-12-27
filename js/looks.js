@@ -104,10 +104,28 @@ function shards({x,w,h,W,H,U,raw,fresh,frz,snap}){
   lw(1.1);x.strokeStyle=thin;x.beginPath();Z.forEach(([a,b,e,f],i)=>{const o=K[i*2%K.length];x.moveTo(a+(o[0]>a+e/2?e:0),b+(o[1]>b+f/2?f:0));x.lineTo(...o)});x.moveTo(...K[0]);x.lineTo(...K[1]);x.lineTo(...K.at(-1));x.stroke();x.strokeStyle=line;K.forEach(([a,b],i)=>bx(a,b,(i?9:13)*U));
   x.setLineDash([8*U,7*U]);x.strokeStyle='rgba(240,241,238,.6)';x.beginPath();x.arc(cx*W+s*.16*W,cy*H-v*.2*H,.2*W,s>0?-2.4:-.2,s>0?.9:3.2);x.stroke();x.setLineDash([]);}
 // ---------- 청사진 ----------
-// 그리는 것은 fx.js의 cyan, pencil 셰이더. 여기서는 사진의 어두운 끝과 밝은 끝을 재고, 청사진은 빛을 가릴 사물을, 색연필은 세기를 넘김
+// 그리는 것은 fx.js의 cyan, pencil 셰이더. 여기서는 사진의 어두운 끝과 밝은 끝을 재고, 청사진은 하얗게 남길 사물을, 색연필은 세기를 넘김
 const MESS=.3;
 function cyan(a){levels(a.raw,a.fresh||a.frz);const l=lo/255,lv=[l,Math.max(l+.25,hi/255)];if(S.look==='pencil')return fx({...a,cy:{...NONE,lv,K:lim((S.pen-30)/150)}});
-  const q=target(a.fresh,a.frz,a.snap),ok=q!==NONE&&!q.none&&!(q.mess>MESS)?1:0;LK.on=a.snap||conv&&LK.on==null?ok:lim((LK.on||0)+(ok?.12:-.12));fx({...a,cy:{...q,lv,K:LK.on}})}
+  const last=PILE.in?null:src.blue||blueOn()||BLUE.bake?BLUE.shots.at(-1):null,r=last?a.W/a.H/(last.c.width/last.c.height):1,old={old:last?.c,sf:r>1?[r,1]:[1,1/r]};if(src.blue)return fx({...a,cy:{...NONE,...old,lv,K:0}});
+  const q=target(a.fresh,a.frz,a.snap),ok=q!==NONE&&!q.none&&(q.hand||BLUE.bake||!(q.mess>MESS))?1:0;LK.on=a.snap||conv&&LK.on==null?ok:lim((LK.on||0)+(ok?.12:-.12));
+  fx({...a,cy:{...q,...old,lv,K:LK.on,bare:blueOn()?.4:1,k:BLUE.bake?'plate':'cyan'}})}
+// 겹쳐 찍기: 카메라에서 셔터를 누를 때마다 사물이 같은 종이에 하나씩 더해짐. shots의 c는 그때까지 겹친 판(plate), f는 찍은 사진
+const BLUE={shots:[],max:8,busy:false,bake:false},isBlue=()=>S.kind==='lk'&&S.look==='cyan'&&S.mode==='photo',blueOn=()=>isBlue()&&src.k==='live'&&!PILE.in&&!faceFix,
+  BLUETIP='사물을 찍으면 파란 종이에 하얗게 남아요. 다른 사물을 또 찍으면 그 위에 겹쳐져요';
+async function blueAdd(f,pt,hand){const w=f.width,h=f.height;if(!await obHire()&&ob!==false)return false;const a=ob?await obAsk(f,w/h,pt,hand):null;if(ob&&!a?.r)return false;
+  const c=mk(2,2),me={k:'image',el:f,w,h},K=[src,OBJ,LK,lo,hi,AR];src=me;OBJ=null;LK={seed:newSeed(),t:0};if(a)obKeep(a,me,null,hand);BLUE.bake=true;
+  try{render(c,f,w,h,false,1.6e6,true)}finally{BLUE.bake=false;[src,OBJ,LK,lo,hi,AR]=K}BLUE.shots.push({c,f});return true}
+async function blueSnap(){if(BLUE.busy)return;if(BLUE.shots.length>=BLUE.max)return say(`${BLUE.max}개까지 겹칠 수 있어요. 체크를 누르면 완성돼요`,3500);
+  const[e,w,h]=size();if(!w)return;$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60);const k=Math.min(1,Math.sqrt(2e6/(w*h))),c=mk(Math.round(w*k),Math.round(h*k));place(c.getContext('2d'),e,c.width,c.height,src.mir);
+  const o=OBJ?.src===src&&!OBJ.none?OBJ:null;BLUE.busy=true;let ok=false;try{ok=await blueAdd(c,o&&[o.px+o.dx,o.py+o.dy],!!o?.hand)}catch(e){console.warn(e)}BLUE.busy=false;
+  if(!ok)say('사물을 찾지 못했어요. 찍을 사물을 톡 누르고 다시 찍어 보세요',3500);else if(BLUE.shots.length===1)say('하나 찍혔어요. 다른 사물을 비추고 또 찍으면 겹쳐져요. 다 찍었으면 체크를 누르세요',6000);ui()}
+function blueDone(){const l=BLUE.shots.at(-1);if(!l||BLUE.busy)return;if(src.k==='live'){held=src;nap()}else drop();src={k:'image',blue:true,el:l.f,w:l.c.width,h:l.c.height};develop()}
+// 앨범 사진도 같은 종이에 겹침. 카메라로 찍던 중이면 그 위에, 아니면 고른 사진들로 바로 완성
+async function blueFiles(fs){if(BLUE.busy)return;BLUE.busy=true;let miss=0;say('사물을 겹치고 있어요',20000);
+  for(const f of fs){if(!f.type.startsWith('image')||BLUE.shots.length>=BLUE.max)continue;const u=URL.createObjectURL(f),i=new Image();
+    try{i.src=u;await i.decode();const l=BLUE.shots.at(-1)?.c,[,vw,vh]=src.k==='live'?size():[],ar=l?l.width/l.height:vw?vw/vh:i.naturalWidth/i.naturalHeight,W=Math.round(Math.sqrt(1.6e6*ar)),c=mk(W,Math.round(W/ar));shotPut(i)(c.getContext('2d'),c.width,c.height);if(!await blueAdd(c,null,false))miss++}catch(e){console.warn(e);miss++}URL.revokeObjectURL(u)}
+  BLUE.busy=false;say(miss?`사진 ${miss}장에서는 사물을 찾지 못했어요`:'',4000);if(src.k!=='live'&&BLUE.shots.length)blueDone();else ui()}
 
 // ---------- 콜라주(코드 이름은 pile): 찍을 때마다 다른 칸에 다른 효과로 쌓임 ----------
 const PILE={shots:[],seed:newSeed(),base:null,key:'',max:12},pileOn=()=>!PILE.in&&!!src.pile||!PILE.in&&S.mode==='pile'&&src.k==='live'&&!faceFix;

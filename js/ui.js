@@ -65,14 +65,14 @@ function guide(){const v=$('view'),W=$('scr').clientWidth,H=$('scr').clientHeigh
 let speed=null;if(location.hash==='#speed'){const b=Object.assign(document.createElement('div'),{id:'speed'}),q=[];document.body.append(b);speed=ms=>{const t=performance.now();if(q.length&&t-q.at(-1)[0]>800)q.length=0;q.push([t,ms]);if(q.length<31)return;const[a]=q.shift(),n=q.at(-1)[0];if(q.n=(q.n|0)+1,q.n%15)return;const v=q.map(r=>r[1]).sort((x,y)=>x-y);
   b.textContent=`${nameNow()} ${(30000/(n-a)).toFixed(0)}장/초 · 그리기 ${v[15].toFixed(0)}ms(최대 ${v[29].toFixed(0)}) · 사람 ${brain?brainMs.toFixed(0)+'ms':'화면에서'} · ${cam.videoWidth}×${cam.videoHeight}`}}
 function ui(){
-  const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',pile=st!=='home'&&(!!src.pile||S.mode==='pile'&&src.k==='live'),edit=(shoot||st==='done')&&!pile,lk=S.kind==='lk';
+  const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',pile=st!=='home'&&(!!src.pile||S.mode==='pile'&&src.k==='live'),blue=st!=='home'&&(!!src.blue||blueOn()&&BLUE.shots.length>0),stack=st==='live'&&(pile&&PILE.shots.length>0||blue),edit=(shoot||st==='done')&&!pile&&!blue,lk=S.kind==='lk';
   on('hi',st==='home'&&!open);on('wait',st==='conv');on('out',st==='done'&&!stale);$('view').style.visibility=st==='done'&&!stale?'hidden':'';on('rec',st==='rec');
   $('view').classList.toggle('fill',S.ratio==='full'&&(src.k==='demo'||src.k==='live'));
-  on('flip',st==='live'&&src.k==='live');on('tools',shoot);on('mixBtn',pile&&(shoot||st==='done')&&PILE.shots.length>0);on('undo',pile&&st==='live'&&PILE.shots.length>0);on('pdone',pile&&st==='live'&&PILE.shots.length>0);on('star',!lk);on('cols',!lk);on('kinds',lk&&!!SUBS[S.look]);if(lk&&SUBS[S.look])kindTiles(S.look);$('fAny').multiple=S.mode==='pile';for(const k of['grid','level']){$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image'&&!src.pile);if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
+  on('flip',st==='live'&&src.k==='live');on('tools',shoot);on('mixBtn',pile&&(shoot||st==='done')&&PILE.shots.length>0);on('undo',stack);on('pdone',stack);on('star',!lk);on('cols',!lk);on('kinds',lk&&!!SUBS[S.look]);if(lk&&SUBS[S.look])kindTiles(S.look);$('fAny').multiple=S.mode==='pile'||isBlue();for(const k of['grid','level']){$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image'&&!src.pile&&!src.blue);if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
   on('r1',st!=='done'&&st!=='conv');on('save',st==='done');on('mode',st!=='done'&&st!=='conv');on('fx',edit);for(const i of['copy','txt'])on(i,st==='done'&&made.ext==='png'&&!!made.text.trim());$('saveT').textContent=stale?'다시 변환':'저장';
   $('r2').style.visibility=st==='rec'||st==='count'?'hidden':'';$('adj').style.visibility=edit&&!(lk&&S.look==='cyan')?'':'hidden';if(!shoot||open)$('coach').hidden=true;
   document.body.classList.toggle('open',open&&edit);document.body.classList.toggle('done',st==='done');$('sheet').classList.toggle('off',!open||!edit);on('bar',!(open&&edit));
-  $('shot').innerHTML=shutter(rec||cnt?'stop':S.mode);$('shot').setAttribute('aria-label',rec?'녹화 끝내기':cnt?'타이머 취소':S.mode==='video'?'영상 찍기':pile?'한 장 쌓기':'사진 찍기');
+  $('shot').innerHTML=shutter(rec||cnt?'stop':S.mode);$('shot').setAttribute('aria-label',rec?'녹화 끝내기':cnt?'타이머 취소':S.mode==='video'?'영상 찍기':pile?'한 장 쌓기':blueOn()?'사물 겹쳐 찍기':'사진 찍기');
   $('timT').textContent=S.timer?S.timer+'초':'';$('timT').hidden=!S.timer;$('tim').setAttribute('aria-label',S.timer?`타이머 ${S.timer}초`:'타이머 꺼짐');$('fitT').textContent=S.ratio==='full'?'':S.ratio;$('fitT').hidden=S.ratio==='full';$('fit').setAttribute('aria-label','화면 비율 '+(S.ratio==='full'?'전체':S.ratio));
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   $('star').setAttribute('aria-checked',S.star);document.querySelectorAll('#cols .tile').forEach(b=>{const k=b.dataset.v.slice(4);b.hidden=face?k==='cherry'||k==='cobalt':k==='auto'});
@@ -96,7 +96,7 @@ function rouse(){clearTimeout(napT);lens(true);last=performance.now();cam.play()
 const camLost=()=>stream?.getVideoTracks()[0]?.readyState!=='live';
 // 결과를 닫으면 찍던 카메라로 돌아감
 function leave(){
-  if(src.pile&&PILE.saved){PILE.shots=[];PILE.seed=newSeed();PILE.saved=false}   // 저장한 더미는 비우고 새로 시작
+  if(src.pile&&PILE.saved){PILE.shots=[];PILE.seed=newSeed();PILE.saved=false}if(src.blue&&BLUE.saved){BLUE.shots=[];BLUE.saved=false}   // 저장한 더미는 비우고 새로 시작
   if(held){clearMade();if(src.el!==cam){src.el?.pause?.();if(src.url)URL.revokeObjectURL(src.url)}src=held;if(camLost()){held=null;say('');return live()}held=null;rouse();say('');return ui()}
   const again=wasLive;home();if(again)live();
 }
@@ -106,7 +106,7 @@ async function live(){
     const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:front?'user':'environment',width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:30}}});
     try{await s.getVideoTracks()[0].applyConstraints({width:{ideal:1920},height:{ideal:1440},frameRate:{min:24,ideal:30}})}catch{}   // 어두워도 프레임을 덜 낮추도록 요청
     drop();stream=s;cam.srcObject=s;await cam.play();wasLive=true;const see=()=>{if(stream!==s)return;shots++;cam.requestVideoFrameCallback?.(see)};see();
-    src={k:'live',el:cam,mir:s.getVideoTracks()[0].getSettings().facingMode!=='environment'&&(front||!/iPhone|Android/.test(navigator.userAgent))};say('');
+    src={k:'live',el:cam,mir:s.getVideoTracks()[0].getSettings().facingMode!=='environment'&&(front||!/iPhone|Android/.test(navigator.userAgent))};say(blueOn()&&S.hint===4?BLUETIP:'');
     if(S.hint!==4){S.hint=4;keep();setTimeout(()=>{if(src.k==='live'&&!open)$('coach').hidden=false;setTimeout(()=>$('coach').hidden=true,6500)},200);say('위아래로 끌면 노출, 좌우로 끌면 대비, 두 손가락을 벌리면 확대돼요',5500)}
   }catch(e){
     noCam=true;wasLive=false;drop();src={k:'demo'};playDemo();$('hint').hidden=false;

@@ -3,7 +3,7 @@ $('shot').onclick=()=>{
   if(cnt)return cancel();if(busy||src.k==='image')return; if(rec)return stop();
   if(src.k==='demo')return noCam?$(S.mode==='video'?'fVid':'fPho').click():live();
   if(src.k==='video')return startFile();
-  const go=()=>S.mode==='video'?startLive():S.mode==='pile'?pileSnap():photo();if(!S.timer)return go();
+  const go=()=>S.mode==='video'?startLive():S.mode==='pile'?pileSnap():blueOn()?blueSnap():photo();if(!S.timer)return go();
   cnt=S.timer;open=false;const step=()=>{$('cnt').hidden=false;$('cnt').textContent=cnt;ctm=setTimeout(()=>{if(--cnt)return step();$('cnt').hidden=true;go();ui()},1000)};step();ui();
 };
 // 누르는 동안 셔터가 노랗게. 짧게 톡 쳐도 보이도록 조금 더 남겨 둠
@@ -27,7 +27,7 @@ $('levelBtn').onclick=async()=>{
 if(S.level){if(needAsk)S.level=false;else addEventListener('deviceorientation',tilt)}   // 아이폰은 열 때마다 센서 권한을 다시 받아야 함
 let swiped=0;
 const MODES=['photo','video','pile'],turn=d=>{const m=MODES[Math.min(2,Math.max(0,MODES.indexOf(S.mode)+d))];if(m!==S.mode)set('mode',m)};
-const sheet=o=>{if(o&&pileOn())return;if(open!==o){open=o;ui();if(o)seek()}},seek=()=>document.querySelectorAll('.strip:not([hidden]) .tile[aria-pressed=true]').forEach(b=>b.parentNode.scrollLeft=b.offsetLeft-b.parentNode.offsetLeft-140);
+const sheet=o=>{if(o&&(pileOn()||blueOn()&&BLUE.shots.length))return;if(open!==o){open=o;ui();if(o)seek()}},seek=()=>document.querySelectorAll('.strip:not([hidden]) .tile[aria-pressed=true]').forEach(b=>b.parentNode.scrollLeft=b.offsetLeft-b.parentNode.offsetLeft-140);
 // 화면을 누른 채 위아래로 끌면 노출, 좌우로 천천히 끌면 대비, 빠르게 휙 넘기면 비디오와 사진 전환. 두 손가락을 벌리면 확대, 두 번 톡톡 치면 원래대로. 맨 아래에서 위로 밀면 효과 창
 {const el=$('scr'),hud=(k,v)=>{if(k==='zoom'){$('hud').hidden=false;$('hud').className='z';$('hudT').textContent=v.toFixed(1)+'×';clearTimeout(hud.t);hud.t=setTimeout(()=>$('hud').hidden=true,900);return}const a=k==='ev'?-100:50,z=k==='ev'?100:220,f=(v-a)/(z-a)*100;$('hud').hidden=false;$('hud').className=k==='ev'?'v':'h';$('hudT').textContent=k==='ev'?`노출 ${v>0?'+':''}${v}`:`대비 ${v-115>0?'+':''}${v-115}`;const i=$('hud').querySelector('i');i.style.cssText=k==='ev'?`top:${100-f}%`:`left:${f}%`;clearTimeout(hud.t);hud.t=setTimeout(()=>$('hud').hidden=true,900)};
 let p=null,tap=0,pinch=null;const pts=new Map(),span=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
@@ -35,7 +35,7 @@ for(const t of['gesturestart','gesturechange'])el.addEventListener(t,e=>e.preven
 el.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){if(e.isPrimary)pts.clear();pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&src.k==='live'&&!cnt&&!(rec&&!rec.raw)){p=null;pinch={d:span(),z:ZOOM};return}}p=e.isPrimary&&!conv&&!work&&!cnt&&!(rec&&!rec.raw)?{x:e.clientX,y:e.clientY,x0:e.clientX,t:e.timeStamp,low:!open&&e.clientY>innerHeight*.7,ev:S.ev,con:S.con,k:null}:null});
 el.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);p=pinch=null});
 el.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);if(pinch){if(pts.size>1){say('');ZOOM=Math.min(3,Math.max(1,pinch.z*span()/pinch.d));if(ZOOM<1.04)ZOOM=1;hud('zoom',ZOOM)}return}if(!p)return;const x=e.clientX-p.x,y=e.clientY-p.y;if(!p.k){if(Math.hypot(x,y)<12)return;say('');p.k=Math.abs(y)>Math.abs(x)?(p.low&&y<0&&!rec?'open':'ev'):'con';p.x=e.clientX;p.y=e.clientY;try{el.setPointerCapture(e.pointerId)}catch{}return}
-  if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(pileOn())return;if(v!==S[p.k])soon(p.k,v);hud(p.k,v)});
+  if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(pileOn()||src.blue)return;if(v!==S[p.k])soon(p.k,v);hud(p.k,v)});
 el.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(pinch){pinch=null;return ui()}if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
   const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return turn(fx<0?1:-1)}if(q.k||rec||e.timeStamp-q.t>350)return;
   if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM>1){S.ev=0;ZOOM=1;set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false);else{const r=spotOf(e);if(r)pickAt(...r)}});
@@ -51,7 +51,7 @@ let autoFc=false;
 $('flip').onclick=async()=>{front=!front;ZOOM=1;stream?.getTracks().forEach(t=>t.stop());await live();if(src.k!=='live')return;
   if(front&&S.kind!=='fc'&&S.kind!=='lk'&&!folk()&&S.mode!=='pile'){autoFc=true;set('kind','fc');say('셀카라서 인물 효과로 바꿨어요',2500)}else if(!front&&autoFc&&S.kind==='fc'){autoFc=false;set('kind',S.land)}};
 $('pick').onclick=()=>$('fAny').click();
-for(const i of['fAny','fPho','fVid'])$(i).onchange=e=>{const f=[...e.target.files];if(S.mode==='pile'&&f.some(v=>v.type.startsWith('image')))pileFiles(f);else load(f[0]);e.target.value=''};
+for(const i of['fAny','fPho','fVid'])$(i).onchange=e=>{const f=[...e.target.files];if(S.mode==='pile'&&f.some(v=>v.type.startsWith('image')))pileFiles(f);else if(isBlue()&&(f.length>1||blueOn()&&BLUE.shots.length)&&f.some(v=>v.type.startsWith('image')))blueFiles(f);else load(f[0]);e.target.value=''};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return stop();awake(want);if(src.k==='live'&&!made){if(camLost())live();else cam.play().catch(()=>{})}});
 // 컴퓨터 단축키: 스페이스 촬영, F 앞뒤 전환, E 효과, T 타이머, Esc 닫기. 화면에 보이는 버튼만 눌림
 document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const a=document.activeElement;if(a?.matches('input:not([type=range])')||e.code==='Space'&&a?.matches('button:focus-visible'))return;
@@ -73,8 +73,8 @@ async function save(name,data,toPhotos){
   try{await dl.save({filename:name,data});say(toPhotos&&safari?"받은 파일을 열고 공유 버튼에서 '비디오 저장'을 누르면 갤러리에 들어가요":'저장했어요',toPhotos&&safari?12000:4000)}
   catch(e){say(e?.code==='declined'?'저장을 취소했어요':e?.code==='rate_limited'?'잠시 뒤에 다시 눌러 주세요':'저장하지 못했어요. Safari에서 열어 보세요')}
 }
-$('undo').onclick=pileUndo;$('pdone').onclick=pileDone;$('mixBtn').onclick=pileShuffle;
-$('save').onclick=async()=>{if(stale)return startFile();const p=src.pile;if(await save(made.name+'.'+made.ext,made.blob,true)!==false&&p)PILE.saved=true};
+$('undo').onclick=()=>{if(!blueOn())return pileUndo();if(!BLUE.busy){BLUE.shots.pop();say('');ui()}};$('pdone').onclick=()=>blueOn()?blueDone():pileDone();$('mixBtn').onclick=pileShuffle;
+$('save').onclick=async()=>{if(stale)return startFile();const p=src.pile?PILE:src.blue?BLUE:{};if(await save(made.name+'.'+made.ext,made.blob,true)!==false)p.saved=true};
 $('txt').onclick=()=>save(made.name+'.txt',made.text);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(made.text);say('글자를 복사했어요',4000)}catch{say('복사하지 못했어요. txt로 저장해 주세요',5000)}};
 
@@ -101,7 +101,7 @@ const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;f
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
 for(const i of['sets','kinds','cols'])$(i).onclick=e=>{const d=e.target.closest('.tile')?.dataset.v;if(!d)return;const[k,v]=d.split(':');if(k!=='col')autoFc=false;
   pickTile(k,v);if(k==='col')say(COLS[v].n,900)};
-function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='look'){if(S.kind==='lk'&&S.look===v&&v!=='blur'&&v!=='cyan'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}S.kind=S.land='lk'}if(SUBS[k]&&S[k]===v&&k==='glitch'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}if(k==='col'&&S.kind==='fc')k='colF';const was=isTrail()&&k!=='look';set(k,v);if(!was&&isTrail())say(TRAILTIP,6000)}
+function pickTile(k,v){if(k==='pat')S.kind=S.land='px';if(k==='set')S.kind=S.land='tx';if(k==='face')S.kind='fc';if(k==='look'){if(S.kind==='lk'&&S.look===v&&v!=='blur'&&v!=='cyan'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}S.kind=S.land='lk'}if(SUBS[k]&&S[k]===v&&k==='glitch'){LK.seed=newSeed();LK.src=null;say('배치를 섞었어요',1000)}if(k==='col'&&S.kind==='fc')k='colF';const was=isTrail()&&k!=='look';set(k,v);if(!was&&isTrail())say(TRAILTIP,6000);if(k==='look'&&isBlue()&&src.k!=='image')say(BLUETIP,6000)}
 $('star').onclick=()=>set('star',!S.star);
 // 랜덤: 효과와 색만 바꾸고 별, 세밀도, 노출은 그대로 둠. 직접 쓰기는 글자를 적어야 해서 뺌
 $('rnd').onclick=()=>{const any=q=>{const a=[...document.querySelectorAll(q)].filter(b=>!b.hidden&&b.dataset.v!=='set:own'&&b.getAttribute('aria-pressed')!=='true');return a[Math.floor(Math.random()*a.length)].dataset.v.split(':')};

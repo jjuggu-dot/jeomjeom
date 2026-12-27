@@ -159,7 +159,7 @@ function trace(V,lv,soft,w,h,snap){
   for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){const a=V[i-w-1],b=V[i-w+1],c=V[i+w-1],d=V[i+w+1],gx=(b+2*V[i+1]+d-a-2*V[i-1]-c)/4,gy=(c+2*V[i+w]+d-a-2*V[i-w]-b)/4;M[i]=Math.hypot(gx,gy);G[i]=Math.round(Math.atan2(gy,gx)/Math.PI*4+8)&3}
   // T: 1 흐린 선 후보, 2 선
   let m=0;const dark=i=>V[i]<.42&&!lv[i];
-  for(let y=2;y<h-2;y++)for(let x=2,i=y*w+2;x<w-2;x++,i++){const g=M[i],e=D[G[i]];if(g<.045||!dark(i)||g<M[i-e]||g<=M[i+e]||lv[i-e]||lv[i+e]||V[i-e]>.42||V[i+e]>.42)continue;if(g>(had&&old[i]?.1:.14)){T[i]=2;q[m++]=i}else T[i]=1}
+  for(let y=2;y<h-2;y++)for(let x=2,i=y*w+2;x<w-2;x++,i++){const g=M[i],e=D[G[i]];if(g<.034+.03*C[i]||!dark(i)||g<M[i-e]||g<=M[i+e]||lv[i-e]||lv[i+e]||V[i-e]>.42||V[i+e]>.42)continue;if(g>(had&&old[i]?.075:.105)+.055*C[i]){T[i]=2;q[m++]=i}else T[i]=1}
   for(let n=0;n<m;n++)for(const e of A){const j=q[n]+e;if(T[j]===1){T[j]=2;q[m++]=j}}
   const lone=m,R=Math.max(8,Math.round(w/14)),path=[];
   for(let n=0;n<lone;n++){const i=q[n];let c=0,k=0;for(let a=0;a<8;a++)if(T[i+A[a]]===2){c++;k=a}if(c!==1)continue;
@@ -170,7 +170,7 @@ function trace(V,lv,soft,w,h,snap){
   const seen=keepBuf('tS',Uint8Array,w,h).fill(0),st=[];
   for(let s=0;s<N;s++){if(T[s]!==2||seen[s])continue;st.length=0;st.push(s);seen[s]=1;let touch=0;for(let n=0;n<st.length;n++)for(const e of A){const j=st[n]+e;if(lv[j])touch++;if(T[j]===2&&!seen[j]){seen[j]=1;st.push(j)}}
     if(st.length<(touch?4:7))for(const j of st)T[j]=0}
-  for(let i=0;i<N;i++){old[i]=T[i]===2?1:0;if(old[i]&&!lv[i])lv[i]=soft[i]=1}
+  for(let i=0;i<N;i++){old[i]=T[i]===2?1:0;if(old[i]&&!lv[i]){lv[i]=1;soft[i]=2}}
   for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){const v=V0[i];if(C[i]<.5||lv[i]||v-B[i]/255<.09)continue;let top=true;for(const e of A)if(V0[i+e]>v||lv[i+e]){top=false;break}if(top)lv[i]=soft[i]=1}}
 function renderPx(cv,src,sw,sh,mir,area,snap){
   const col=colNow(),pat=S.pat,rgb=colNow().id==='color',[w,h,z]=grid(sw,sh,area),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h;
@@ -194,7 +194,7 @@ function renderPx(cv,src,sw,sh,mir,area,snap){
   if(S.star){sky(raw,w,h,snap);const D=new Uint8Array(N);for(let i=0;i<N;i++)D[i]=rgb?(V[i]>.12?1:0):pat==='bayer'?(V[i]>.13?1:0):lv[i]?1:0;
     const on=starPix(w,i=>{if(rgb){d[i*4]=d[i*4+1]=d[i*4+2]=255}else{lv[i]=n;soft[i]=0}});
     stars(D,w,h,(x,y,k)=>{if(rgb||pat==='bayer')for(let b=-k-1;b<=k+1;b++)for(let a=-k-1;a<=k+1;a++){const j=(y+b)*w+x+a;lv[j]=0;if(rgb)d[j*4]=d[j*4+1]=d[j*4+2]=8}on(x,y,k)})}
-  if(two){const[lo2,hi2]=[col.b,col.i],mid=u32(blend(lo2,hi2,.42));for(let i=0;i<N;i++)o[i]=lv[i]&&soft[i]?mid:pal[lv[i]]}else if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
+  if(two){const[lo2,hi2]=[col.b,col.i],mid=u32(blend(lo2,hi2,.42)),line=u32(blend(lo2,hi2,.66));for(let i=0;i<N;i++)o[i]=lv[i]&&soft[i]?soft[i]>1?line:mid:pal[lv[i]]}   // 이어진 윤곽선은 외톨이 점보다 밝게else if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
   sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}
   const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,w*z,h*z);
   return braille(lv,w,h,rgb?1:(n+1)/2);
