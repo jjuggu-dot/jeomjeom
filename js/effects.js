@@ -8,7 +8,7 @@ const PATS={check:{n:'픽셀'},bayer:{n:'레트로'}};
 const COLS={auto:{n:'달빛',b:'#10152e',i:'#e4ecff',k:'#ffb3cf'},mono:{n:'흑백',b:'#0d0d0d',i:'#f6f6f6'},night:{n:'밤하늘',b:'#222a3d',i:'#eef2e1'},mint:{n:'민트',b:'#07181f',i:'#dff7d0'},
   cherry:{n:'체리',b:'#4a0a1c',i:'#fff1ea',k:'#c8b8e8'},cobalt:{n:'코발트',b:'#1a35c9',i:'#f2f4ff',k:'#9fc3ff'},rain:{n:'비 오는 밤',b:'#2b2833',i:'#ffc0b0',p:['#2b2833','#333d5a','#467a98','#f07f92','#ffc0b0'],g:1.35,k:'#f07f92'},color:{n:'컬러',b:'#000000',i:'#ffffff'}};
 const FACES={glow:{n:'밤빛'},soft:{n:'뽀얀'}};
-let S={kind:'px',land:'px',face:'glow',colF:'auto',ev:0,hue:0,timer:0,ratio:'full',pat:'check',star:true,set:'basic',col:'night',det:80,con:115,own:'사랑해',mode:'photo',grid:false,level:false};
+let S={kind:'px',land:'px',face:'glow',colF:'auto',ev:0,hue:0,timer:0,ratio:'full',pat:'check',star:true,set:'basic',col:'night',det:80,con:115,pen:125,own:'사랑해',mode:'photo',grid:false,level:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ascii-cam')||'{}'))}catch{}
 S.hue=0;if(!PATS[S.pat])S.pat='check';if(!FACES[S.face])S.face='glow';if(!COLS[S.colF]||S.colF==='cherry'||S.colF==='cobalt')S.colF='auto';if(!COLS[S.col]||S.col==='auto')S.col='night';
 if(!SETS[S.set])S.set='basic'; if(!COLS[S.col])S.col='night';
@@ -149,17 +149,29 @@ function grid(sw,sh,area){
 const natural=(raw,N)=>{const V=new Float32Array(N),e=ev(),c=(S.con-15)/100;for(let i=0;i<N;i++){const t=(raw[i]/255*e-.5)*c+.5;V[i]=t<0?0:t>1?1:t}return V};
 const blend=(a,b,k)=>'#'+rgbOf(a).map((v,i)=>Math.round(v+(rgbOf(b)[i]-v)*k).toString(16).padStart(2,'0')).join('');
 const keepHue=(d,p,L,to)=>{const m=Math.max(d[p],d[p+1],d[p+2],1),k=Math.min(to*255/Math.max(L,6),255/m);d[p]*=k;d[p+1]*=k;d[p+2]*=k};
-// 회색 선 정리: 멀리 있는 작은 소품에서는 윤곽선이 토막 나 어지러우므로, 길게 이어지고 둘레가 한산한 선만 남김. 영상에서는 지난 장면에 남긴 선을 조금 더 너그럽게 봐서 깜빡이지 않게 함. 지운 자리는 별이 뜨지 않도록 돌려줌
-function tidy(lv,soft,raw,w,h,snap){
-  const N=w*h,gone=keepBuf('gone',Uint8Array,w,h).fill(0),seen=keepBuf('seen',Uint8Array,w,h).fill(0),q=keepBuf('tq',Int32Array,w,h),had=pool.kept?.w===w&&pool.kept.h===h&&!snap,old=keepBuf('kept',Uint8Array,w,h),R=Math.max(4,Math.round(w/26)),I=integ(soft,w,h,'G'),W=w+1,len=w*.1;
-  for(let s=0;s<N;s++){if(!soft[s]||seen[s])continue;let n=0,m=1,x0=w,x1=0,y0=h,y1=0,crowd=0,was=0;q[0]=s;seen[s]=1;
-    while(n<m){const i=q[n++],x=i%w,y=(i-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;was+=had?old[i]:0;
-      const a=Math.max(0,y-R),b=Math.min(h,y+R+1),c=Math.max(0,x-R),d=Math.min(w,x+R+1);crowd+=(I[b*W+d]-I[a*W+d]-I[b*W+c]+I[a*W+c])/((b-a)*(d-c));
-      for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=x+u,Y=y+v,j=Y*w+X;if(X<0||Y<0||X>=w||Y>=h||!soft[j]||seen[j])continue;seen[j]=1;q[m++]=j}}
-    if(n<3&&y0>1&&y0<h-3&&x0>1&&x0<w-3){const p=raw[s];if(p>60&&p>Math.max(raw[s-2],raw[s+3],raw[s-2*w],raw[s+2*w])*1.5+12)continue}   // 전구처럼 주변보다 훨씬 밝은 점은 남김
-    const k=was>n*.3?.7:1,span=Math.hypot(x1-x0,y1-y0);if(span>=len*k&&crowd/n<.17/k&&n<span*2.6/k)continue;
-    for(let j=0;j<n;j++){lv[q[j]]=soft[q[j]]=0;gone[q[j]]=1}}
-  old.set(soft);return gone}
+// 어두운 곳의 회색 윤곽선. 밝기 차이를 칸마다 따로 보면 선이 뜬금없이 끊기므로, 뚜렷한 곳에서 시작해 흐린 곳까지 선을 따라가고(1), 그래도 남은 틈은 선이 가던 쪽으로 더듬어 다른 선이나 밝은 면에 닿을 때만 이음(2). 어디에도 이어지지 않는 부스러기만 버림(3). 나뭇잎이나 전구처럼 자잘한 것이 빽빽한 곳(k)은 선으로 이으면 미로처럼 보이므로, 뭉갠 밝기로 큰 윤곽만 긋고 반짝이는 자리는 점으로 찍음
+function trace(V,lv,soft,w,h,snap){
+  const N=w*h,M=keepBuf('tM',Float32Array,w,h).fill(0),T=keepBuf('tT',Uint8Array,w,h).fill(0),q=keepBuf('tQ',Int32Array,w,h),had=pool.tO?.w===w&&pool.tO.h===h&&!snap,old=keepBuf('tO',Uint8Array,w,h),D=[1,w+1,w,w-1],A=[1,w+1,w,w-1,-1,-w-1,-w,1-w],G=keepBuf('tG',Uint8Array,w,h),E=keepBuf('tE',Uint8Array,w,h).fill(0),V0=V,U=keepBuf('tU',Uint8Array,w,h);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){U[i]=V[i]*255;if(x<w-1&&y<h-1&&V[i]<.4)E[i]=Math.max(Math.abs(V[i]-V[i+1]),Math.abs(V[i]-V[i+w]))>.1?1:0}
+  // 둘레의 밝기 변화가 한 방향이면 선, 제각각이면 점이나 나뭇잎(lone). 점이 드문드문해도 고리 모양 선이 생기지 않게 함
+  const X=keepBuf('tX',Float32Array,w,h).fill(0),Y=keepBuf('tY',Float32Array,w,h).fill(0),Z=keepBuf('tZ',Float32Array,w,h).fill(1000);for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){const a=V[i+1]-V[i-1],b=V[i+w]-V[i-w];if(V[i]<.42){X[i]=a*a*1000;Y[i]=b*b*1000;Z[i]=1000+a*b*1000}}
+  const r2=Math.max(6,Math.round(w/12)),jx=box(X,w,h,r2,'tjx'),jy=box(Y,w,h,r2,'tjy'),jz=box(Z,w,h,r2,'tjz'),C=box(E,w,h,Math.max(4,Math.round(w/22)),'tC'),B=box(U,w,h,Math.max(2,Math.round(w/70)),'tB');V=keepBuf('tV',Float32Array,w,h);for(let i=0;i<N;i++){const a=jx[i],b=jy[i],z=jz[i]-1000,one=Math.hypot(a-b,2*z)/(a+b+.01),lone=smooth(.02,.07,C[i])*(1-smooth(.14,.26,one)),k=C[i]=Math.max(smooth(.13,.27,C[i]),lone);V[i]=V0[i]*(1-k)+B[i]/255*k}
+  for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){const a=V[i-w-1],b=V[i-w+1],c=V[i+w-1],d=V[i+w+1],gx=(b+2*V[i+1]+d-a-2*V[i-1]-c)/4,gy=(c+2*V[i+w]+d-a-2*V[i-w]-b)/4;M[i]=Math.hypot(gx,gy);G[i]=Math.round(Math.atan2(gy,gx)/Math.PI*4+8)&3}
+  // T: 1 흐린 선 후보, 2 선
+  let m=0;const dark=i=>V[i]<.42&&!lv[i];
+  for(let y=2;y<h-2;y++)for(let x=2,i=y*w+2;x<w-2;x++,i++){const g=M[i],e=D[G[i]];if(g<.045||!dark(i)||g<M[i-e]||g<=M[i+e]||lv[i-e]||lv[i+e]||V[i-e]>.42||V[i+e]>.42)continue;if(g>(had&&old[i]?.1:.14)){T[i]=2;q[m++]=i}else T[i]=1}
+  for(let n=0;n<m;n++)for(const e of A){const j=q[n]+e;if(T[j]===1){T[j]=2;q[m++]=j}}
+  const lone=m,R=Math.max(8,Math.round(w/14)),path=[];
+  for(let n=0;n<lone;n++){const i=q[n];let c=0,k=0;for(let a=0;a<8;a++)if(T[i+A[a]]===2){c++;k=a}if(c!==1)continue;
+    let p=i,d=(k+4)&7,ok=false;path.length=0;
+    for(let s=0;s<R;s++){let b=-1,g=-1,nd=d;for(const t of[0,1,7,2,6]){const a=(d+t)&7,j=p+A[a],x=j%w,y=(j-x)/w;if(x<2||y<2||x>w-3||y>h-3)continue;if(s&&(T[j]===2&&!path.includes(j)&&j!==i||lv[j])){ok=true;break}const v=M[j]*(t===0?1.25:t===1||t===7?1:.6);if(v>g&&V[j]<.5){g=v;b=j;nd=a}}
+      if(ok||b<0||g<.012)break;path.push(b);p=b;d=nd}
+    if(ok)for(const j of path)if(T[j]!==2&&m<N){T[j]=2;q[m++]=j}}
+  const seen=keepBuf('tS',Uint8Array,w,h).fill(0),st=[];
+  for(let s=0;s<N;s++){if(T[s]!==2||seen[s])continue;st.length=0;st.push(s);seen[s]=1;let touch=0;for(let n=0;n<st.length;n++)for(const e of A){const j=st[n]+e;if(lv[j])touch++;if(T[j]===2&&!seen[j]){seen[j]=1;st.push(j)}}
+    if(st.length<(touch?4:7))for(const j of st)T[j]=0}
+  for(let i=0;i<N;i++){old[i]=T[i]===2?1:0;if(old[i]&&!lv[i])lv[i]=soft[i]=1}
+  for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++){const v=V0[i];if(C[i]<.5||lv[i]||v-B[i]/255<.09)continue;let top=true;for(const e of A)if(V0[i+e]>v||lv[i+e]){top=false;break}if(top)lv[i]=soft[i]=1}}
 function renderPx(cv,src,sw,sh,mir,area,snap){
   const col=colNow(),pat=S.pat,rgb=colNow().id==='color',[w,h,z]=grid(sw,sh,area),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h;
   const base=pat==='check'?flat(raw,w,h):raw,L=local(base,w,h,.55);levels(L,snap);
@@ -175,11 +187,11 @@ function renderPx(cv,src,sw,sh,mir,area,snap){
   }else for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)lv[i]=pick(V[i],n,x,y);
   const two=pat==='check'&&!rgb&&n===1,soft=keepBuf("soft",Uint8Array,w,h).fill(0);
   if(pat==='check'&&!rgb&&n===1)for(let y=0;y<h-1;y++)for(let x=0,i=y*w;x<w-1;x++,i++){   // 같은 색으로 뭉친 곳에는 윤곽선을 그림
-    const a=V[i],g=Math.max(Math.abs(a-V[i+1]),Math.abs(a-V[i+w]));if(g>.13){if(a<.4&&V[i+1]<.4&&V[i+w]<.4){lv[i]=1;soft[i]=1}else if(a>.6&&V[i+1]>.6&&V[i+w]>.6)lv[i]=0}}
+    const a=V[i],g=Math.max(Math.abs(a-V[i+1]),Math.abs(a-V[i+w]));if(g>.13&&a>.6&&V[i+1]>.6&&V[i+w]>.6)lv[i]=0}
   // 어두운 곳의 윤곽선과 외톨이 점은 한 톤 낮춰 피사체 뒤로 물림
   if(two)for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++)if(lv[i]&&lv[i-1]+lv[i+1]+lv[i-w]+lv[i+w]+lv[i-w-1]+lv[i-w+1]+lv[i+w-1]+lv[i+w+1]<3)soft[i]=1;
-  const gone=two?tidy(lv,soft,raw,w,h,snap):null;
-  if(S.star){sky(raw,w,h,snap);const D=new Uint8Array(N);for(let i=0;i<N;i++)D[i]=rgb?(V[i]>.12?1:0):pat==='bayer'?(V[i]>.13?1:0):lv[i]||gone?.[i]?1:0;
+  if(two)trace(V,lv,soft,w,h,snap);
+  if(S.star){sky(raw,w,h,snap);const D=new Uint8Array(N);for(let i=0;i<N;i++)D[i]=rgb?(V[i]>.12?1:0):pat==='bayer'?(V[i]>.13?1:0):lv[i]?1:0;
     const on=starPix(w,i=>{if(rgb){d[i*4]=d[i*4+1]=d[i*4+2]=255}else{lv[i]=n;soft[i]=0}});
     stars(D,w,h,(x,y,k)=>{if(rgb||pat==='bayer')for(let b=-k-1;b<=k+1;b++)for(let a=-k-1;a<=k+1;a++){const j=(y+b)*w+x+a;lv[j]=0;if(rgb)d[j*4]=d[j*4+1]=d[j*4+2]=8}on(x,y,k)})}
   if(two){const[lo2,hi2]=[col.b,col.i],mid=u32(blend(lo2,hi2,.42));for(let i=0;i<N;i++)o[i]=lv[i]&&soft[i]?mid:pal[lv[i]]}else if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];

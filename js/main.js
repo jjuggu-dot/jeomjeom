@@ -109,8 +109,8 @@ $('rnd').onclick=()=>{const any=q=>{const a=[...document.querySelectorAll(q)].fi
 // 원본 비교: 누르고 있는 동안만 원본을 보여 줌
 {const b=$('cmp'),o=$('orig'),peek=on=>{if(on&&src.k==='image'){const k=Math.min(1,1920/Math.max(src.w,src.h));o.width=Math.round(src.w*k);o.height=Math.round(src.h*k);o.getContext('2d').drawImage(src.el,0,0,o.width,o.height)}o.hidden=!on;b.classList.toggle('active',on)};
   b.onpointerdown=e=>{try{b.setPointerCapture(e.pointerId)}catch{}peek(true)};b.onpointerup=b.onpointercancel=()=>peek(false);b.oncontextmenu=e=>e.preventDefault()}
-for(const[k,[,a,z]]of Object.entries(PAR)){const e=$(k);e.min=a;e.max=z;e.value=S[k];e.oninput=()=>{soon(k,+e.value)}}
-const BASE={det:80,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);ZOOM=1;set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
+for(const[k,[,a,z]]of Object.entries(PAR)){const e=$(k);e.min=a;e.max=z;e.value=S[k];e.oninput=()=>{soon(knob(),+e.value)}}
+const BASE={det:80,pen:125,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);ZOOM=1;set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
 // 목록이 옆으로 더 있으면 끝을 흐리게
 const more=()=>document.querySelectorAll('.strip').forEach(e=>e.classList.toggle('more',e.scrollLeft+e.clientWidth<e.scrollWidth-8));document.querySelectorAll('.strip').forEach(e=>e.addEventListener('scroll',more,{passive:true}));
 $('mode').onclick=e=>{const b=e.target.closest('button');if(b&&Date.now()-swiped>400)set('mode',b.dataset.m)};
