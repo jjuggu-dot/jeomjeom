@@ -7,6 +7,8 @@ const demo=()=>dvid.readyState>1&&!dvid.paused?dvid:dimg.complete&&dimg.naturalW
 // ---------- 픽셀 아이콘 ----------
 // 20×20. '#' 톤 1, 'o' 톤 2(48%), '*' 포인트, '.' 빈칸
 const ICON={
+wide:'..................../..................../..................../...######.........../...######.........../...####............./...#####............/...##.###.........../...##..###........../........#.........../...........#......../..........###..##.../...........###.##.../............#####.../.............####.../...........######.../...........######.../..................../..................../....................',
+near:'..................../..................../...#................/..###..##.........../...###.##.........../....#####.........../.....####.........../...######.........../...######.........../..................../..................../...........######.../...........######.../...........####...../...........#####..../...........##.###.../...........##..###../................#.../..................../....................',
 undo:'..................../..................../..................../..................../......##............/.....###............/....####............/...############...../..##############..../...##############.../....####......####../.....###.......###../......##.......###../...............###../..............####../......###########.../......##########..../......########....../..................../....................',
 done:'..................../..................../..................../..................../................##../...............####./..............####../.............####.../............####..../..##.......####...../.####.....####....../..####...####......./...####.####......../....#######........./.....#####........../......###.........../.......#............/..................../..................../....................',
 fx:'..................../..................../..................../.......##.......##../.......##......####./.......##......####./......####......##../......###o........../.....#####o........./.##############...../.##############...../.....#####oo......../......###oo.....#.../......###o.....###../.......##.......#.../.......##.........../.......##.........../..................../..................../....................',
@@ -68,7 +70,7 @@ function ui(){
   const st=conv||work?'conv':rec?'rec':cnt?'count':made?'done':src.k==='demo'?'home':'live',on=(i,v)=>$(i).hidden=!v,shoot=st==='home'||st==='live',face=S.kind==='fc',pile=st!=='home'&&(!!src.pile||S.mode==='pile'&&src.k==='live'),blue=st!=='home'&&(!!src.blue||blueOn()&&BLUE.shots.length>0),stack=st==='live'&&(pile&&PILE.shots.length>0||blue),edit=(shoot||st==='done')&&!pile&&!blue,lk=S.kind==='lk';
   on('hi',st==='home'&&!open);on('wait',st==='conv');on('out',st==='done'&&!stale);$('view').style.visibility=st==='done'&&!stale?'hidden':'';on('rec',st==='rec');
   $('view').classList.toggle('fill',S.ratio==='full'&&(src.k==='demo'||src.k==='live'));
-  on('flip',st==='live'&&src.k==='live');on('tools',shoot);on('mixBtn',pile&&(shoot||st==='done')&&PILE.shots.length>0);on('undo',stack);on('pdone',stack);on('star',!lk);on('cols',!lk);on('kinds',lk&&!!SUBS[S.look]);if(lk&&SUBS[S.look])kindTiles(S.look);$('fAny').multiple=S.mode==='pile'||isBlue();for(const k of['grid','level']){$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image'&&!src.pile&&!src.blue);if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
+  on('flip',st==='live'&&src.k==='live');on('wide',front&&src.k==='live'&&(st==='live'||st==='rec'));wideIcon();on('tools',shoot);on('mixBtn',pile&&(shoot||st==='done')&&PILE.shots.length>0);on('undo',stack);on('pdone',stack);on('star',!lk);on('cols',!lk);on('kinds',lk&&!!SUBS[S.look]);if(lk&&SUBS[S.look])kindTiles(S.look);$('fAny').multiple=S.mode==='pile'||isBlue();for(const k of['grid','level']){$(k).classList.toggle('on',shoot&&S[k]);$(k+'Btn').setAttribute('aria-pressed',S[k])}awake(!!(rec||conv||work));on('snd',st==='done'&&made.sound&&!stale);on('pick',shoot);on('cmp',st==='done'&&src.k==='image'&&!src.pile&&!src.blue);if(st!=='done')$('orig').hidden=true;on('back',st==='done'||st==='conv');
   on('r1',st!=='done'&&st!=='conv');on('save',st==='done');on('mode',st!=='done'&&st!=='conv');on('fx',edit);for(const i of['copy','txt'])on(i,st==='done'&&made.ext==='png'&&!!made.text.trim());$('saveT').textContent=stale?'다시 변환':'저장';
   $('r2').style.visibility=st==='rec'||st==='count'?'hidden':'';$('adj').style.visibility=edit&&!(lk&&S.look==='cyan')?'':'hidden';if(!shoot||open)$('coach').hidden=true;
   document.body.classList.toggle('open',open&&edit);document.body.classList.toggle('done',st==='done');$('sheet').classList.toggle('off',!open||!edit);on('bar',!(open&&edit));
@@ -80,9 +82,13 @@ function ui(){
   document.querySelectorAll('.tile').forEach(b=>{const[k,v]=b.dataset.v.split(':');b.setAttribute('aria-pressed',k==='col'?(face?S.colF:S.col)===v:S.kind===(k==='pat'?'px':k==='face'?'fc':k==='look'||SUBS[k]?'lk':'tx')&&S[k]===v);if(SUBS[k])b.hidden=k!==S.look});
   const soft=lk&&S.look==='pencil';if($('adj').dataset.k!==String(soft)){$('adj').dataset.k=soft;$('det').setAttribute('aria-label',soft?'필터 강도':'세밀도');const[a,z]=$('adj').querySelectorAll('span');a.innerHTML=pix(ICON[soft?'w1':'d1'].split('/'),1);z.innerHTML=pix(ICON[soft?'w2':'d2'].split('/'),1)}
   for(const[k,[,a,z]]of Object.entries(PAR)){const v=S[knob()];$(k).value=v;$(k).style.setProperty('--p',(v-a)/(z-a)*100+'%')}
-  $('reset').disabled=S.det===80&&S.pen===125&&S.ev===0&&S.con===115&&ZOOM===1;requestAnimationFrame(()=>more());
+  $('reset').disabled=S.det===80&&S.pen===125&&S.ev===0&&S.con===115&&ZOOM===baseZoom();requestAnimationFrame(()=>more());
   $('onT').textContent=noCam?(S.mode==='video'?'영상 찍기':'사진 찍기'):'카메라 켜기';
 }
+// 전면 카메라는 아이폰 기본 카메라처럼 평소에는 가운데를 조금 당겨서 보여 주고, 넓게 버튼을 누르면 카메라가 주는 화면 전체를 씀
+const NEAR=1.3,baseZoom=()=>front&&!S.wide?NEAR:1;let wideT=0,wideOn=null;
+function wideIcon(){const on=ZOOM<NEAR*.9;if(on===wideOn)return;wideOn=on;$('wide').innerHTML=pix(ICON[on?'near':'wide'].split('/'),2,true);$('wide').setAttribute('aria-label',on?'원래 넓이로 찍기':'넓게 찍기');$('wide').setAttribute('aria-pressed',on)}
+function wideTurn(){S.wide=ZOOM>=NEAR*.9;keep();const a=ZOOM,b=baseZoom(),t0=performance.now(),id=++wideT,step=t=>{if(id!==wideT)return;const f=calm?1:Math.min(1,Math.max(0,(t-t0)/220));ZOOM=f<1?a+(b-a)*f*(2-f):b;if(f<1)requestAnimationFrame(step);else ui()};requestAnimationFrame(step);say(S.wide?'넓게 찍어요':'원래 넓이로 돌아왔어요',1200)}
 function clearMade(){if(made){URL.revokeObjectURL(made.url);made=null}stale=false;$('out').replaceChildren()}
 function drop(){ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null}dvid.pause();
   if(src.el?.pause)src.el.pause(); src.ac?.close(); if(src.url)URL.revokeObjectURL(src.url);held=null}
@@ -105,7 +111,7 @@ async function live(){
   try{
     const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:front?'user':'environment',width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:30}}});
     try{await s.getVideoTracks()[0].applyConstraints({width:{ideal:1920},height:{ideal:1440},frameRate:{min:24,ideal:30}})}catch{}   // 어두워도 프레임을 덜 낮추도록 요청
-    drop();stream=s;cam.srcObject=s;await cam.play();wasLive=true;const see=()=>{if(stream!==s)return;shots++;cam.requestVideoFrameCallback?.(see)};see();
+    drop();stream=s;cam.srcObject=s;await cam.play();wasLive=true;ZOOM=baseZoom();const see=()=>{if(stream!==s)return;shots++;cam.requestVideoFrameCallback?.(see)};see();
     src={k:'live',el:cam,mir:s.getVideoTracks()[0].getSettings().facingMode!=='environment'&&(front||!/iPhone|Android/.test(navigator.userAgent))};say(blueOn()&&S.hint===4?BLUETIP:'');
     if(S.hint!==4){S.hint=4;keep();setTimeout(()=>{if(src.k==='live'&&!open)$('coach').hidden=false;setTimeout(()=>$('coach').hidden=true,6500)},200);say('위아래로 끌면 노출, 좌우로 끌면 대비, 두 손가락을 벌리면 확대돼요',5500)}
   }catch(e){

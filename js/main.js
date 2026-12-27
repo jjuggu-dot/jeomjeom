@@ -34,11 +34,11 @@ let p=null,tap=0,pinch=null;const pts=new Map(),span=()=>{const[a,b]=[...pts.val
 for(const t of['gesturestart','gesturechange'])el.addEventListener(t,e=>e.preventDefault());
 el.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){if(e.isPrimary)pts.clear();pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&src.k==='live'&&!cnt&&!(rec&&!rec.raw)){p=null;pinch={d:span(),z:ZOOM};return}}p=e.isPrimary&&!conv&&!work&&!cnt&&!(rec&&!rec.raw)?{x:e.clientX,y:e.clientY,x0:e.clientX,t:e.timeStamp,low:!open&&e.clientY>innerHeight*.7,ev:S.ev,con:S.con,k:null}:null});
 el.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);p=pinch=null});
-el.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);if(pinch){if(pts.size>1){say('');ZOOM=Math.min(3,Math.max(1,pinch.z*span()/pinch.d));if(ZOOM<1.04)ZOOM=1;hud('zoom',ZOOM)}return}if(!p)return;const x=e.clientX-p.x,y=e.clientY-p.y;if(!p.k){if(Math.hypot(x,y)<12)return;say('');p.k=Math.abs(y)>Math.abs(x)?(p.low&&y<0&&!rec?'open':'ev'):'con';p.x=e.clientX;p.y=e.clientY;try{el.setPointerCapture(e.pointerId)}catch{}return}
+el.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);if(pinch){if(pts.size>1){say('');wideT++;ZOOM=Math.min(3,Math.max(1,pinch.z*span()/pinch.d));if(ZOOM<1.04)ZOOM=1;if(front&&Math.abs(ZOOM-NEAR)<.04)ZOOM=NEAR;wideIcon();hud('zoom',ZOOM/(front?NEAR:1))}return}if(!p)return;const x=e.clientX-p.x,y=e.clientY-p.y;if(!p.k){if(Math.hypot(x,y)<12)return;say('');p.k=Math.abs(y)>Math.abs(x)?(p.low&&y<0&&!rec?'open':'ev'):'con';p.x=e.clientX;p.y=e.clientY;try{el.setPointerCapture(e.pointerId)}catch{}return}
   if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(pileOn()||src.blue)return;if(v!==S[p.k])soon(p.k,v);hud(p.k,v)});
 el.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(pinch){pinch=null;return ui()}if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
   const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return turn(fx<0?1:-1)}if(q.k||rec||e.timeStamp-q.t>350)return;
-  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM>1){S.ev=0;ZOOM=1;set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false);else{const r=spotOf(e);if(r)pickAt(...r)}});
+  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM!==baseZoom()){S.ev=0;wideT++;ZOOM=baseZoom();set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false);else{const r=spotOf(e);if(r)pickAt(...r)}});
 // 누른 자리를 사진 안의 자리(0~1)로 바꿈
 function spotOf(e){const im=$('out').firstElementChild,done=made&&!stale;if(done&&im?.tagName!=='IMG')return null;const b=(done?im:el).getBoundingClientRect(),v=$('view'),w=done?im.naturalWidth:v.width,h=done?im.naturalHeight:v.height,full=!done&&v.classList.contains('fill'),s=(full?Math.max:Math.min)(b.width/w,b.height/h),x=(e.clientX-b.left-(b.width-w*s)/2)/(w*s),y=(e.clientY-b.top-(b.height-h*s)*(full||done?.5:.32))/(h*s);return x>0&&y>0&&x<1&&y<1?[x,y]:null}
 }
@@ -48,7 +48,7 @@ $('grab').onclick=()=>sheet(false);$('fx').onclick=()=>sheet(true);
 $('on').onclick=()=>$('shot').onclick();
 $('back').onclick=()=>{if(conv)conv.off=true;else{if(work)busy=work=false;leave()}};
 let autoFc=false;
-$('flip').onclick=async()=>{front=!front;ZOOM=1;stream?.getTracks().forEach(t=>t.stop());await live();if(src.k!=='live')return;
+$('flip').onclick=async()=>{front=!front;wideT++;stream?.getTracks().forEach(t=>t.stop());await live();if(src.k!=='live')return;
   if(front&&S.kind!=='fc'&&S.kind!=='lk'&&!folk()&&S.mode!=='pile'){autoFc=true;set('kind','fc');say('셀카라서 인물 효과로 바꿨어요',2500)}else if(!front&&autoFc&&S.kind==='fc'){autoFc=false;set('kind',S.land)}};
 $('pick').onclick=()=>$('fAny').click();
 for(const i of['fAny','fPho','fVid'])$(i).onchange=e=>{const f=[...e.target.files];if(S.mode==='pile'&&f.some(v=>v.type.startsWith('image')))pileFiles(f);else if(isBlue()&&(f.length>1||blueOn()&&BLUE.shots.length)&&f.some(v=>v.type.startsWith('image')))blueFiles(f);else load(f[0]);e.target.value=''};
@@ -73,7 +73,7 @@ async function save(name,data,toPhotos){
   try{await dl.save({filename:name,data});say(toPhotos&&safari?"받은 파일을 열고 공유 버튼에서 '비디오 저장'을 누르면 갤러리에 들어가요":'저장했어요',toPhotos&&safari?12000:4000)}
   catch(e){say(e?.code==='declined'?'저장을 취소했어요':e?.code==='rate_limited'?'잠시 뒤에 다시 눌러 주세요':'저장하지 못했어요. Safari에서 열어 보세요')}
 }
-$('undo').onclick=()=>{if(!blueOn())return pileUndo();if(!BLUE.busy){BLUE.shots.pop();say('');ui()}};$('pdone').onclick=()=>blueOn()?blueDone():pileDone();$('mixBtn').onclick=pileShuffle;
+$('wide').onclick=wideTurn;$('undo').onclick=()=>{if(!blueOn())return pileUndo();if(!BLUE.busy){BLUE.shots.pop();say('');ui()}};$('pdone').onclick=()=>blueOn()?blueDone():pileDone();$('mixBtn').onclick=pileShuffle;
 $('save').onclick=async()=>{if(stale)return startFile();const p=src.pile?PILE:src.blue?BLUE:{};if(await save(made.name+'.'+made.ext,made.blob,true)!==false)p.saved=true};
 $('txt').onclick=()=>save(made.name+'.txt',made.text);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(made.text);say('글자를 복사했어요',4000)}catch{say('복사하지 못했어요. txt로 저장해 주세요',5000)}};
@@ -110,7 +110,7 @@ $('rnd').onclick=()=>{const any=q=>{const a=[...document.querySelectorAll(q)].fi
 {const b=$('cmp'),o=$('orig'),peek=on=>{if(on&&src.k==='image'){const k=Math.min(1,1920/Math.max(src.w,src.h));o.width=Math.round(src.w*k);o.height=Math.round(src.h*k);o.getContext('2d').drawImage(src.el,0,0,o.width,o.height)}o.hidden=!on;b.classList.toggle('active',on)};
   b.onpointerdown=e=>{try{b.setPointerCapture(e.pointerId)}catch{}peek(true)};b.onpointerup=b.onpointercancel=()=>peek(false);b.oncontextmenu=e=>e.preventDefault()}
 for(const[k,[,a,z]]of Object.entries(PAR)){const e=$(k);e.min=a;e.max=z;e.value=S[k];e.oninput=()=>{soon(knob(),+e.value)}}
-const BASE={det:80,pen:125,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);ZOOM=1;set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
+const BASE={det:80,pen:125,ev:0,con:115};$('reset').onclick=()=>{Object.assign(S,BASE);wideT++;ZOOM=baseZoom();set('det',80);say('조절을 처음 값으로 되돌렸어요',2000)};
 // 목록이 옆으로 더 있으면 끝을 흐리게
 const more=()=>document.querySelectorAll('.strip').forEach(e=>e.classList.toggle('more',e.scrollLeft+e.clientWidth<e.scrollWidth-8));document.querySelectorAll('.strip').forEach(e=>e.addEventListener('scroll',more,{passive:true}));
 $('mode').onclick=e=>{const b=e.target.closest('button');if(b&&Date.now()-swiped>400)set('mode',b.dataset.m)};
