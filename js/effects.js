@@ -1,4 +1,5 @@
 // 설정값과 모든 효과. 원본 프레임을 받아 캔버스에 결과를 그림
+const VER=new URL(document.currentScript.src).search;   // index.html의 ?v= 숫자. 일꾼 파일도 같은 숫자로 받아 새 파일과 옛 파일이 섞이지 않게 함
 const $=i=>document.getElementById(i), mk=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
 // a = 글자 칸의 가로/세로 비율
 const SETS={basic:{n:'기본',c:' .:-=+*#%@',a:.6},fine:{n:'촘촘',c:" .'`^,:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",a:.6},han:{n:'한글',c:'　ㆍㅡㄱㄴㅅㅇㄷㅁㄹㅂㅎ를뷁쀍',a:1},num:{n:'숫자',c:' 1732546098',a:.6},code:{n:'코드',c:' .;/(){}<>=+*&$#',a:.6},own:{n:'직접 쓰기',c:'',a:.6}};
@@ -281,7 +282,7 @@ let brain=null,hired=null,brainSeg=false,segDone=null,anx=null,asked=0,pend=fals
 const waits=new Map(),segWait=new Promise(r=>segDone=r),redo=()=>{if(needSeg()&&!src.pile&&src.k==='image'&&!work&&!busy)develop()};
 function hire(){return hired??=new Promise(done=>{
   const quit=()=>{if(brain===false)return;brain?.terminate();brain=hiredOk=false;pend=false;for(const f of waits.values())f(null);waits.clear();segDone();done(false);redo()};
-  try{if(!window.OffscreenCanvas?.prototype.transferToImageBitmap)throw 0;anx=new OffscreenCanvas(2,2).getContext('2d');brain=new Worker('js/person.js')}catch{return void queueMicrotask(quit)}
+  try{if(!window.OffscreenCanvas?.prototype.transferToImageBitmap)throw 0;anx=new OffscreenCanvas(2,2).getContext('2d');brain=new Worker('js/person.js'+VER)}catch{return void queueMicrotask(quit)}
   const late=setTimeout(quit,8000);brain.onerror=e=>{console.warn(e.message);quit()};
   brain.onmessage=({data:r})=>{if(r.hi){clearTimeout(late);hiredOk=true;brain.postMessage({load:[MP,MPM]});return done(true)}if(r.fail){console.warn(r.fail);return quit()}if(r.ready){brainSeg=true;segDone();return redo()}
     const f=waits.get(r.id);waits.delete(r.id);if(r.err)console.warn(r.err);f?.(r)}})}

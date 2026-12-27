@@ -1,5 +1,5 @@
 // 일꾼(Web Worker): 한 점을 받아 그 자리에 있는 사물 하나의 윤곽을 땀. 점이 없으면 얼굴, 화면 가운데 순서로 짐작함
-self.window=self;importScripts('face.js','mask.js');
+self.window=self;importScripts('face.js'+location.search,'mask.js'+location.search);
 const cascade=pico.unpack_cascade(Int8Array.from(atob(FACE_DATA),c=>c.charCodeAt(0))),pen=()=>new OffscreenCanvas(2,2).getContext('2d',{willReadFrequently:true}),x=pen(),fx=pen(),fit=(x,w,h)=>{if(x.canvas.width!==w||x.canvas.height!==h){x.canvas.width=w;x.canvas.height=h}};
 let seg=null;
 // 윤곽과 함께 화면을 덮은 정도(c), 테두리에 닿은 정도(b)를 잼. 배경을 잡으면 테두리를 많이 덮음

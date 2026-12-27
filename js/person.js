@@ -1,5 +1,5 @@
 // 일꾼(Web Worker): 사람 윤곽과 얼굴을 화면과 따로 찾음. 그래서 찾는 동안에도 화면과 손가락 반응이 멈추지 않음
-self.window=self;importScripts('face.js','mask.js');
+self.window=self;importScripts('face.js'+location.search,'mask.js'+location.search);
 const cascade=pico.unpack_cascade(Int8Array.from(atob(FACE_DATA),c=>c.charCodeAt(0)));
 const pen=()=>new OffscreenCanvas(2,2).getContext('2d',{willReadFrequently:true}),fx=pen(),mx=pen(),fit=(x,w,h)=>{if(x.canvas.width!==w||x.canvas.height!==h){x.canvas.width=w;x.canvas.height=h}};
 let seg=null;
