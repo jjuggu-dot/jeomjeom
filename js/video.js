@@ -69,7 +69,7 @@ async function startFile(){
     const ov=isIm(),pool=[0,1,2,3].map(()=>ov&&mk(c*cw,r*ch));let pi=0;job={w,h,cfg,t0,len,audio:at,async*frames(){let last=-1e9;for await(const f of new lib.VideoSampleSink(vt).samples()){
       const t=f.timestamp*1000;if(t-last<30){f.close();continue}last=t;let p;if(ov){const k=pool[pi++&3];f.draw(k.getContext('2d'),0,0,k.width,k.height);p={img:k,t}}else p=pack(f,c,r,false,t);f.close();yield p}}};
   }catch{job=null}
-  if(cfg&&!job&&!isIm())try{                                              // 파일을 직접 못 읽으면 한 번 재생하며 담기 (소리는 빠짐)
+  if(cfg&&!job&&(!isIm()||folk()))try{                                              // 파일을 직접 못 읽으면 한 번 재생하며 담기 (소리는 빠짐)
     const fr=[];let mem=0;v.loop=false;v.muted=true;v.currentTime=0;await new Promise(r=>{v.onseeked=r;setTimeout(r,1500)});
     await new Promise((ok,no)=>{const g=(n,m)=>{const f=pack(v,c,r,false,m.mediaTime*1000);fr.push(f);mem+=f.q.length;if(mem>26e7)ok();else v.requestVideoFrameCallback(g)};v.requestVideoFrameCallback(g);v.onended=ok;v.play().catch(no)});
     v.onended=null;v.pause();v.loop=true;if(fr.length>1)job={w,h,cfg,mute:true,t0:fr[0].t,len:(mem>26e7?fr.at(-1).t:v.duration*1000)-fr[0].t,async*frames(){while(fr.length)yield fr.shift()}};
@@ -94,7 +94,7 @@ async function convert({w,h,cfg,t0,len,frames,audio,mute}){
       const gap=B.t-A.t,f=gap>0?Math.min(1,Math.max(0,(t-A.t)/gap)):0;let F=f<.5?A:B;
       if(A.img){F=F.img;if(gap>42&&f>.12&&f<.88){if(mixc.width!==F.width||mixc.height!==F.height){mixc.width=F.width;mixc.height=F.height}const x=mixc.getContext('2d');x.globalAlpha=1;x.drawImage(A.img,0,0);x.globalAlpha=f;x.drawImage(B.img,0,0);F=mixc}}
       else if(gap>42&&f>.12&&f<.88){const q=new Uint8Array(A.q.length);for(let i=0;i<q.length;i++)q[i]=A.q[i]+(B.q[i]-A.q[i])*f;F={...A,q}}   // 카메라가 빠뜨린 프레임은 앞뒤를 섞어 채움
-      if(isIm())await prep(F,w,h,k===0);render(cv,F,w,h,false,1.1e6,k===0);
+      if(isIm()&&!F.q)await prep(F,w,h,k===0);render(cv,F,w,h,false,1.1e6,k===0);
       const vf=new VideoFrame(cv,{timestamp:Math.round(k*1e6/30),duration:33333});enc.encode(vf,{keyFrame:k%60===0});vf.close();
       while(enc.encodeQueueSize>4&&!err)await new Promise(r=>setTimeout(r,4));
       if(performance.now()-shown>90){shown=performance.now();prog(k/total);

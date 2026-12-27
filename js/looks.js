@@ -1,5 +1,5 @@
 // 사진 느낌을 살리는 효과(추적, 조각, 청사진)와 콜라주
-const LOOKS={xray:{n:'추적'},cut:{n:'조각'},cyan:{n:'청사진'}};
+const LOOKS={xray:{n:'추적'},cut:{n:'조각'},cyan:{n:'청사진'},pencil:{n:'색연필'}},PLAIN=['cyan','pencil'];   // PLAIN은 사람이나 사물을 찾지 않고 셰이더 하나로 화면 전체를 그리는 것
 const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const lim=(v,a=0,b=1)=>v<a?a:v>b?b:v,mixN=(a,b,k)=>a+(b-a)*k,two=v=>String(v).padStart(2,'0'),newSeed=()=>1+Math.floor(Math.random()*99999);
 // 필름 알갱이
@@ -40,7 +40,7 @@ function renderLook(cv,src0,sw,sh,mir,area,snap){
   if(S.look==='xray')people(src0,mir,snap);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.imageSmoothingEnabled=true;x.lineJoin='miter';
   scout(d,w,h,fresh||frz);if(fresh)LK.r=rnd(LK.seed);
   const a={x,im,d,raw,w,h,W,H,U:faceFix?.42:W/720,sw,sh,snap,frz,fresh};if(S.ev||S.con!==115)tune(big);
-  (SUBS[S.look]?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look]&&S.look!=='cyan')grain(x,W,H);return()=>''}
+  (SUBS[S.look]?fx:S.look==='xray'?ray:S.look==='cut'?shards:cyan)(a);if((snap||conv)&&!faceFix&&!SUBS[S.look]&&!PLAIN.includes(S.look))grain(x,W,H);return()=>''}
 // ---------- 추적 ----------
 // 사진은 원래 색 그대로. 큰 창 하나와 작은 상자들이 눈에 띄는 곳에 붙어 따라다니다가 순간순간 다른 곳으로 튀고, 서로 가는 선으로 이어짐
 // 상자마다 하는 일이 다름: 크게 보기, 옆자리 풍경을 끌어오기, 옅은 색, 가위표, 빈 상자. 글자는 그 자리의 실제 좌표(원본 픽셀)와 색 코드
@@ -122,11 +122,11 @@ function asFx(e,L,f){const o=S,l=LK,a=lo,z=hi,ar=AR,q=fg;S={...S,...e,ev:0,con:1
 const slotPx=(s,ar,area)=>{const W=Math.sqrt(area*ar);return[Math.max(24,Math.round(s[2]*W)),Math.max(24,Math.round(s[3]*W/ar)),W]};
 // 찍은 사진에 그 칸의 효과를 크게 걸어 둠. 사람이나 사물이 필요한 효과는 먼저 찾고 나서 그림
 async function pileMake(s,i,ar){const q=slot(i),e=pileFx(i),[w,h,W]=slotPx(q,ar,3e6);if(e.print)return print(shotPut(s.f),q,e.print,Math.round(W),Math.round(W/ar));
-  const c=mk(w,h);shotPut(s.f)(c.getContext('2d'),w,h);const me={k:'image',el:c,w,h},obj=asFx(e,LK,()=>needObj()),per=e.kind==='fc'||e.look==='xray';let a=null,p=null;
+  const c=mk(w,h);shotPut(s.f)(c.getContext('2d'),w,h);const me={k:'image',el:c,w,h},obj=asFx(e,LK,()=>needObj()),per=e.kind==='fc'||e.look==='xray'||asFx(e,LK,folk);let a=null,p=null;
   if(obj&&await obHire())a=await obAsk(c,w/h,null,false,(x,A,B)=>x.drawImage(c,0,0,A,B));
   if(per&&await hire()&&hiredOk){await Promise.race([segWait,new Promise(f=>setTimeout(f,12000))]);if(hiredOk){const[A,B]=askSize(w/h,true);anx.drawImage(c,0,0,A,B);p=await ask(A,B,true)}}
-  const out=mk(2,2),K=[src,OBJ,ob,mask,faces,seenOf,seenT,still];src=me;if(a?.r)obKeep(a,me,null,false);else if(obj)ob=false;mask=null;faces=[];
-  try{asFx(e,{seed:s.seed,t:0},()=>{AR=w/h;if(p)learn(p,true);render(out,c,w,h,false,w*h,true)})}finally{[src,OBJ,ob,mask,faces,seenOf,seenT,still]=K}
+  const out=mk(2,2),K=[src,OBJ,ob,mask,faces,seenOf,seenT,still,CAST];src=me;if(a?.r)obKeep(a,me,null,false);else if(obj)ob=false;mask=null;faces=[];
+  try{asFx(e,{seed:s.seed,t:0},()=>{AR=w/h;if(p)learn(p,true);render(out,c,w,h,false,w*h,true)})}finally{[src,OBJ,ob,mask,faces,seenOf,seenT,still,CAST]=K}
   return{c:out,m:0}}
 let pileJob=null;const pileKey=(i,ar)=>[PILE.seed,i,ar.toFixed(2)].join();
 function pileReady(ar){const go=async()=>{PILE.ar=ar;for(let i=0;i<PILE.shots.length;i++){const s=PILE.shots[i],k=pileKey(i,ar);if(s.key===k)continue;try{const p=await pileMake(s,i,ar);if(pileKey(i,ar)!==k)return go();s.p=p}catch(e){console.warn(e);s.p??=print(shotPut(s.f),slot(i),'film',900,Math.round(900/ar))}s.key=k;PILE.key='';await new Promise(f=>setTimeout(f))}};return pileJob=(pileJob||Promise.resolve()).then(go)}

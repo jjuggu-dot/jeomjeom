@@ -1,6 +1,6 @@
 // 블러, 글리치, 청사진. 종류마다 작은 셰이더 하나씩 WebGL로 그림
-const GLITCH={text:{n:'글자'},scan:{n:'스캔'},tiles:{n:'바둑판'},trail:{n:'잔상'}},BLUR={dream:{n:'꿈결'},frost:{n:'서리'},flower:{n:'꽃무늬'},strip:{n:'세로 띠'}};
-LOOKS.glitch={n:'글리치'};LOOKS.blur={n:'블러'};if(S.look==='glass'){S.look='blur';S.blur=S.glass}if(S.look==='trail'){S.look='glitch';S.glitch='trail'}if(!LOOKS[S.look])S.look='xray';   // 예전에 유리를 쓰던 사람은 블러로, 잔상은 글리치로
+const GLITCH={text:{n:'글자'},drip:{n:'흘러내림'},tiles:{n:'바둑판'},trail:{n:'잔상'}},BLUR={dream:{n:'꿈결'},frost:{n:'서리'},flower:{n:'꽃무늬'},strip:{n:'세로 띠'}};
+LOOKS.glitch={n:'글리치'};LOOKS.blur={n:'블러'};if(S.look==='glass'){S.look='blur';S.blur=S.glass}if(S.look==='trail'){S.look='glitch';S.glitch='trail'}if(S.glitch==='scan')S.glitch='drip';if(!LOOKS[S.look])S.look='xray';   // 예전에 유리를 쓰던 사람은 블러로, 잔상은 글리치로
 // 종류를 고를 수 있는 효과들. S.glitch, S.blur에 고른 종류가 들어감
 const SUBS={glitch:GLITCH,blur:BLUR};for(const k in SUBS)if(!SUBS[k][S[k]])S[k]=Object.keys(SUBS[k])[0];
 // 사물 하나를 찾아서 거기에만 거는 것: 조각, 글리치의 글자와 잔상
@@ -41,6 +41,24 @@ cyan:`
  float l=pow(dot(pow(q,vec3(2.2)),vec3(.24,.6,.16)),1./2.2),t=clamp((l-ctr.x)/(ctr.y-ctr.x),0.,1.);t=clamp(t+dot(I(v)-M(v),Y)*mix(.25,.9,clamp((U/Z-.35)/1.6,0.,1.)),0.,1.);
  float neg=.02+t*1.5+gr*(.1+.72*t*(1.15-t)),sun=3.4*pow(10.,-neg),coat=1.+(vn(p/(210.*U))-.5)*.16,blue=1.-exp(-sun*coat);
  c=pow(pow(vec3(.957,.945,.902),vec3(2.2))*pow(vec3(10.),-blue*vec3(2.25,1.5,.84)),vec3(1./2.2));`,
+// 색연필: 파스텔 가루로 그린 그림. 질감 그림을 얹지 않고, 알갱이마다 조금 다른 자리의 색을 떠 와서 형태 자체가 가루로 그려지게 함. ctr은 사진의 어두운 끝과 밝은 끝
+pencil:`
+ // 1 색을 떠 올 자리를 알갱이마다 조금씩 흩음. 그래서 경계가 가루처럼 풀림
+ float gz=max(1.,1.5*Z),fr=floor(t*6.);vec2 go=vec2(fr*13.7,fr*7.9),gp=mat2(.8,.6,-.6,.8)*p/gz,gi=floor(gp);float n1=h1(gi+go),n2=h1(gi+go+31.),n3=vn(gp*.55+go);
+ float puff=smoothstep(.3,.8,vn(p/(150.*U)+seed));vec2 j=vec2(cos(n1*6.283),sin(n1*6.283))*sqrt(n2)*mix(2.,11.,puff)*Z,u=(p+j)/size;
+ // 2 둘레를 여섯 갈래로 나눠 가장 고른 쪽의 색을 씀. 자잘한 질감은 사라지고 큰 형태만 남음
+ vec3 q=vec3(0.);float W=0.;for(int k=0;k<6;k++){vec3 m=vec3(0.);float s2=0.;for(int i=0;i<5;i++){float f=float(i),a=(float(k)+(mod(f,3.)-1.)*.3)*1.0472,r=(1.+f)*2.3*Z;vec3 e=I(u+vec2(cos(a),sin(a))*r/size);m+=e;s2+=dot(e*e,vec3(1.));}
+  m/=5.;s2=max(s2/5.-dot(m,m),0.);float w=1./(1e-4+s2*s2*90.+s2*.05);q+=m*w;W+=w;}q/=W;q=mix(q,M(u),.18+.3*puff);
+ // 3 밝기를 파스텔 폭으로 올림. 어두운 곳도 까매지지 않음
+ float l=dot(q,Y),dt=dot(I(v+j*.35/size)-M(v),Y),k=clamp((l-ctr.x)/(ctr.y-ctr.x),0.,1.);k=clamp(pow(k,1.1)*.95+clamp(dt,-.3,.16)*1.6,0.,1.);float mx=max(q.r,max(q.g,q.b)),mn=min(q.r,min(q.g,q.b)),sat=(mx-mn)/(mx+.06),cs=smoothstep(.1,.62,sat)*smoothstep(.03,.16,mx);
+ // 4 색이 없는 곳은 그늘 하늘색 → 라일락 → 분홍 → 크림색. 색이 있는 곳은 그 색을 맑게
+ float wash=vn(p/(330.*U)+seed*.7+9.);vec3 a0=mix(vec3(.43,.57,.87),vec3(.55,.53,.85),wash),a1=mix(vec3(.68,.78,.95),vec3(.86,.74,.92),wash),a2=mix(vec3(.80,.91,.98),vec3(.99,.86,.88),wash),a3=vec3(1.,.975,.92);
+ vec3 air=k<.35?mix(a0,a1,k/.35):k<.72?mix(a1,a2,(k-.35)/.37):mix(a2,a3,(k-.72)/.28);
+ vec3 hu=(q-mn)/max(mx-mn,.001);hu.b=max(hu.b,hu.g*.62*(1.-hu.r));hu.g=max(hu.g,hu.r*.2);vec3 viv=mix(vec3(.36,.40,.62),vec3(1.),hu);viv=mix(viv,vec3(1.,.97,.9),.12+.5*k*k);viv=mix(viv,a0,.42*(1.-smoothstep(0.,.4,k)));
+ c=mix(air,viv,cs*.88);
+ // 5 가루. 밝은 색 가루가 그늘진 쪽에 드문드문 얹히고, 종이 결을 따라 짙고 옅어짐
+ float sp=step(1.-.2*(1.-k*.6)*mix(.35,1.,puff),n2)*step(.35,n3);c=mix(c,vec3(1.,.985,.95),sp*(.28+.4*n1));c*=1.+(n1-.5)*.085+(n3-.5)*.07;
+ c=1.-(1.-c)*(1.-pow(B(v),vec3(2.5))*.22);`,
 // 뿌연 유리. 화면 전체가 고르게 뿌옇게 퍼짐. 불빛은 조금 더 크게 번지고, 형태는 알아보일 만큼만 흐림. 무늬를 덧칠하지 않음
 frost:`
  float R=27.*Z,j=(h1(floor(p/max(1.,1.3*U))+.5)-.5)*2.6,W=0.;c=vec3(0.);
@@ -69,10 +87,11 @@ text:`
  float on=step(.5,sub(z)),n=max(sub(v),on);vec3 o=M(z);vec3 y=mix(M(v),B(v),.25);c=mix(I(v),mix(vec3(dot(y,Y)),y,1.15)*.5,n);
  float l=dot(o,Y),k=clamp(floor((.2+.8*smoothstep(.03,.85,l))*52.+(h1(i+floor(tk*.5+h1(i+6.)*7.)*3.)-.5)*20.),6.,63.),a=texture2D(abc,vec2((mod(k,16.)+f.x)/16.,(floor(k/16.)+f.y)/4.)).r;
  vec3 q=mix(vec3(l),o,1.3);q=q*(1.22+.25*(1.-l))+.05+.13*(1.-smoothstep(0.,.35,l));c=mix(c,q,a*on);`,
-// 가운데 한 군데만 스캐너에서 밀린 것처럼
-scan:`
- float Y0=.5,H=.17,y=(v.y-Y0)/H,g=1.-smoothstep(.62,1.,abs(y));if(g<=0.){c=I(v);}else{float k=v.y*size.y/C,j=vn(vec2(k*.95,t*.7)),jj=vn(vec2(k*3.,7.));
- float yy=mix(v.y,Y0+H*(.42*sin(y*5.2+seed)+.12*y),g*.72),dx=g*((j-.5)*C*3.4+(jj-.5)*C*.35)/size.x,e=g*7.*U/size.x;vec2 u=vec2(v.x+dx,yy);c=vec3(I(u+vec2(e,0.)).r,I(u).g,I(u-vec2(e,e*.4)).b);}`,
+// 흘러내림: 위쪽은 사진 그대로 두고, 자리마다 다른 높이에서 그 줄의 색이 아래로 길게 녹아내림
+drip:`
+ float x0=v.x*size.x/(C*1.),n=vn(vec2(x0*1.3,seed)),m=vn(vec2(x0*3.7,seed+5.)),Y0=.34+.22*n+.05*sin(t*.8+n*6.),L=.10+.42*m,s=(v.y-Y0)/L;vec2 u=v;float hold=0.;
+ if(s>0.){float w=1.-exp(-s*1.1);hold=smoothstep(0.,.25,s)*(1.-smoothstep(1.2,2.2,s));u.y=mix(v.y,Y0+L*.10*s,hold);u.x+=hold*(vn(vec2(p.x/(7.*U),2.))-.5)*5.*U/size.x;}
+ c=I(u);vec3 r=vec3(I(u+vec2(0.,3.*U/size.y)).r,c.g,I(u-vec2(0.,3.*U/size.y)).b);c=mix(c,r,hold);`,
 // 네모로 오려 자리를 바꿈. 선은 없음
 tiles:`
  float s=C*2.7;vec2 q=p/s,i=floor(q),f=q-i,o=vec2(0.);float T=floor(tk*.1+h1(i+3.)*5.);if(h1(i+vec2(T,1.))<.46)o=floor((vec2(h1(i+11.+T),h1(i+23.+T))-.5)*vec2(4.99,4.99)+.5);
@@ -130,6 +149,6 @@ function fx({x,W,H,U,fresh,frz,snap,cy}){
   const w=Math.round(W/3),h=Math.round(H/3),w2=Math.max(4,Math.round(W/16)),h2=Math.max(4,Math.round(H/16)),m=fitC(softC,w,h),a=fitC(softA,w2*2,h2*2),b=fitC(softB,w2,h2);m.drawImage(big,0,0,w,h);a.drawImage(softC,0,0,w2*2,h2*2);b.drawImage(softA,0,0,w2,h2);
   const up=(i,el)=>{g.activeTexture(g.TEXTURE0+i);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,el)};up(0,big);up(1,softB);up(4,softC);
   const q=cy||target(fresh,frz,snap),F=q.who?g.LUMINANCE:g.RGBA;g.activeTexture(g.TEXTURE3);g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texImage2D(g.TEXTURE_2D,0,F,q.w,q.h,0,F,g.UNSIGNED_BYTE,q.o);
-  const f=S.det/80,t=LK.t%600;g.uniform2f(u.size,W,H);g.uniform2f(u.sst,1/w2,1/h2);g.uniform2f(u.ctr,q.x+q.dx,q.y+q.dy);g.uniform2f(u.off,q.dx,q.dy);g.uniform3f(u.bgc,...(q.bg||[0,0,0]));g.uniform1f(u.U,U);g.uniform1f(u.Z,(faceFix?W/720*2.6:U)/f);g.uniform1f(u.C,46*U/f);g.uniform1f(u.seed,LK.seed%97);g.uniform1f(u.tk,calm?0:Math.floor(t*4));g.uniform1f(u.t,calm?0:t);g.uniform1f(u.th,q.th);g.uniform1f(u.who,q.on??q.who);
+  const f=(S.look==='cyan'?PAR.det[2]:S.det)/80,t=LK.t%600;g.uniform2f(u.size,W,H);g.uniform2f(u.sst,1/w2,1/h2);g.uniform2f(u.ctr,q.x+q.dx,q.y+q.dy);g.uniform2f(u.off,q.dx,q.dy);g.uniform3f(u.bgc,...(q.bg||[0,0,0]));g.uniform1f(u.U,U);g.uniform1f(u.Z,(faceFix?W/720*2.6:U)/f);g.uniform1f(u.C,46*U/f);g.uniform1f(u.seed,LK.seed%97);g.uniform1f(u.tk,calm?0:Math.floor(t*4));g.uniform1f(u.t,calm?0:t);g.uniform1f(u.th,q.th);g.uniform1f(u.who,q.on??q.who);
   g.drawArrays(g.TRIANGLES,0,3);x.drawImage(c,0,0)}
 const softC=mk(2,2);

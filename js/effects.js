@@ -149,6 +149,17 @@ function grid(sw,sh,area){
 const natural=(raw,N)=>{const V=new Float32Array(N),e=ev(),c=(S.con-15)/100;for(let i=0;i<N;i++){const t=(raw[i]/255*e-.5)*c+.5;V[i]=t<0?0:t>1?1:t}return V};
 const blend=(a,b,k)=>'#'+rgbOf(a).map((v,i)=>Math.round(v+(rgbOf(b)[i]-v)*k).toString(16).padStart(2,'0')).join('');
 const keepHue=(d,p,L,to)=>{const m=Math.max(d[p],d[p+1],d[p+2],1),k=Math.min(to*255/Math.max(L,6),255/m);d[p]*=k;d[p+1]*=k;d[p+2]*=k};
+// 회색 선 정리: 멀리 있는 작은 소품에서는 윤곽선이 토막 나 어지러우므로, 길게 이어지고 둘레가 한산한 선만 남김. 영상에서는 지난 장면에 남긴 선을 조금 더 너그럽게 봐서 깜빡이지 않게 함. 지운 자리는 별이 뜨지 않도록 돌려줌
+function tidy(lv,soft,raw,w,h,snap){
+  const N=w*h,gone=keepBuf('gone',Uint8Array,w,h).fill(0),seen=keepBuf('seen',Uint8Array,w,h).fill(0),q=keepBuf('tq',Int32Array,w,h),had=pool.kept?.w===w&&pool.kept.h===h&&!snap,old=keepBuf('kept',Uint8Array,w,h),R=Math.max(4,Math.round(w/26)),I=integ(soft,w,h,'G'),W=w+1,len=w*.1;
+  for(let s=0;s<N;s++){if(!soft[s]||seen[s])continue;let n=0,m=1,x0=w,x1=0,y0=h,y1=0,crowd=0,was=0;q[0]=s;seen[s]=1;
+    while(n<m){const i=q[n++],x=i%w,y=(i-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;was+=had?old[i]:0;
+      const a=Math.max(0,y-R),b=Math.min(h,y+R+1),c=Math.max(0,x-R),d=Math.min(w,x+R+1);crowd+=(I[b*W+d]-I[a*W+d]-I[b*W+c]+I[a*W+c])/((b-a)*(d-c));
+      for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=x+u,Y=y+v,j=Y*w+X;if(X<0||Y<0||X>=w||Y>=h||!soft[j]||seen[j])continue;seen[j]=1;q[m++]=j}}
+    if(n<3&&y0>1&&y0<h-3&&x0>1&&x0<w-3){const p=raw[s];if(p>60&&p>Math.max(raw[s-2],raw[s+3],raw[s-2*w],raw[s+2*w])*1.5+12)continue}   // 전구처럼 주변보다 훨씬 밝은 점은 남김
+    const k=was>n*.3?.7:1,span=Math.hypot(x1-x0,y1-y0);if(span>=len*k&&crowd/n<.17/k&&n<span*2.6/k)continue;
+    for(let j=0;j<n;j++){lv[q[j]]=soft[q[j]]=0;gone[q[j]]=1}}
+  old.set(soft);return gone}
 function renderPx(cv,src,sw,sh,mir,area,snap){
   const col=colNow(),pat=S.pat,rgb=colNow().id==='color',[w,h,z]=grid(sw,sh,area),{im,L:raw}=sample(src,w,h,mir),d=im.data,o=new Uint32Array(d.buffer),N=w*h;
   const base=pat==='check'?flat(raw,w,h):raw,L=local(base,w,h,.55);levels(L,snap);
@@ -167,7 +178,8 @@ function renderPx(cv,src,sw,sh,mir,area,snap){
     const a=V[i],g=Math.max(Math.abs(a-V[i+1]),Math.abs(a-V[i+w]));if(g>.13){if(a<.4&&V[i+1]<.4&&V[i+w]<.4){lv[i]=1;soft[i]=1}else if(a>.6&&V[i+1]>.6&&V[i+w]>.6)lv[i]=0}}
   // 어두운 곳의 윤곽선과 외톨이 점은 한 톤 낮춰 피사체 뒤로 물림
   if(two)for(let y=1;y<h-1;y++)for(let x=1,i=y*w+1;x<w-1;x++,i++)if(lv[i]&&lv[i-1]+lv[i+1]+lv[i-w]+lv[i+w]+lv[i-w-1]+lv[i-w+1]+lv[i+w-1]+lv[i+w+1]<3)soft[i]=1;
-  if(S.star){sky(raw,w,h,snap);const D=new Uint8Array(N);for(let i=0;i<N;i++)D[i]=rgb?(V[i]>.12?1:0):pat==='bayer'?(V[i]>.13?1:0):lv[i]?1:0;
+  const gone=two?tidy(lv,soft,raw,w,h,snap):null;
+  if(S.star){sky(raw,w,h,snap);const D=new Uint8Array(N);for(let i=0;i<N;i++)D[i]=rgb?(V[i]>.12?1:0):pat==='bayer'?(V[i]>.13?1:0):lv[i]||gone?.[i]?1:0;
     const on=starPix(w,i=>{if(rgb){d[i*4]=d[i*4+1]=d[i*4+2]=255}else{lv[i]=n;soft[i]=0}});
     stars(D,w,h,(x,y,k)=>{if(rgb||pat==='bayer')for(let b=-k-1;b<=k+1;b++)for(let a=-k-1;a<=k+1;a++){const j=(y+b)*w+x+a;lv[j]=0;if(rgb)d[j*4]=d[j*4+1]=d[j*4+2]=8}on(x,y,k)})}
   if(two){const[lo2,hi2]=[col.b,col.i],mid=u32(blend(lo2,hi2,.42));for(let i=0;i<N;i++)o[i]=lv[i]&&soft[i]?mid:pal[lv[i]]}else if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
@@ -269,7 +281,7 @@ function people(s,mir,snap){
     if(hiredOk&&!pend&&!waits.size&&now-askT>(still>3?200:90)){pend=true;askT=now;const who=src,fresh=!mask,[w,h]=askSize(AR);anx.drawImage(big,0,0,w,h);ask(w,h,false).then(r=>{pend=false;if(r&&src===who&&!conv)learn(r,fresh,.8)})}}
   return[mask,someFaces()]}
 // 사진 한 장이나 변환할 프레임의 사람을 미리 찾아 둠
-async function prep(el,w,h,fresh){if(S.kind==='lk'&&(SUBS[S.look]||needObj()||S.look==='cyan'))return needObj()?prepObj(el,w,h,fresh):undefined;if(!await hire()||!hiredOk||src.k==='image'&&seenOf===src&&seenAll)return;
+async function prep(el,w,h,fresh){if(S.kind==='lk'&&(SUBS[S.look]||needObj()||PLAIN.includes(S.look)))return needObj()?prepObj(el,w,h,fresh):undefined;if(!await hire()||!hiredOk||src.k==='image'&&seenOf===src&&seenAll)return;
   const[a,b]=askSize(w/h,src.k==='image');place(anx,el,a,b,false);const who=src,r=await ask(a,b,src.k==='image');if(!r||src!==who)return;AR=w/h;learn(r,fresh);seenAll=r.seg}
 // 얼굴 타원까지의 거리: 1이면 얼굴 가장자리
 const ovals=(F,W,H)=>F.map(f=>({x:f.x*W,y:f.y*H+f.s*W*.08,a:f.s*W*.48,b:f.s*W*.63})),dist=(O,x,y)=>{let m=99;for(const o of O){const u=(x-o.x)/o.a,v=(y-o.y)/o.b,d=u*u+v*v;if(d<m)m=d}return Math.sqrt(m<9801?m:99)};
@@ -303,30 +315,43 @@ function renderGlow(cv,src,sw,sh,mir,area,snap){
   return braille(lv,w,h,1);
 }
 const glc=mk(2,2);
-const isIm=()=>S.kind==='fc'||S.kind==='lk',needSeg=()=>S.kind==='fc'||S.kind==='lk'&&S.look!=='cut'&&!SUBS[S.look];   // 색이 있는 그림이 필요한 효과, 사람 윤곽까지 필요한 효과
+// 글자 효과의 인물용: 기본, 촘촘, 한글, 숫자, 코드는 얼굴이 보이면 저절로 얼굴 밝기를 맞추고 글자를 잘게, 배경은 어둡게 함
+const folk=()=>S.kind==='tx'&&S.set!=='own',isIm=()=>S.kind==='fc'||S.kind==='lk'||folk(),needSeg=()=>S.kind==='fc'||folk()||S.kind==='lk'&&S.look!=='cut'&&!PLAIN.includes(S.look)&&!SUBS[S.look];   // 색이 있는 그림이 필요한 효과, 사람 윤곽까지 필요한 효과
 function render(...a){AR=a[2]/a[3];return(pileOn()?renderPile:S.kind==='lk'?renderLook:S.kind==='px'?renderPx:S.kind==='fc'?(S.face==='glow'?renderGlow:renderFc):renderTx)(...a)}
+// 얼굴을 찾았을 때만 켜고, 잠깐 놓쳐도 바로 꺼지지 않게 함. k는 서서히 바뀌는 세기, m은 마지막 윤곽
+let CAST={k:0};const fine=()=>lim(Math.max(...faces.map(f=>f.s))*2.1,.55,.8);   // 얼굴이 작을수록 글자를 더 잘게. 사람을 처음 찾았을 때 한 번 정해 크기가 출렁이지 않게 함
+function cast(s,mir,snap){
+  if(!folk()||faceFix||src.k==='demo'||s.q)return null;people(s,mir,snap);const ok=!!mask&&faces.some(f=>!f.none);if(snap)return(CAST=ok?{k:1,m:mask,of:src,miss:0,n:9,z:fine()}:{k:0}).m?CAST:null;
+  if(CAST.of!==src)CAST={k:0,of:src,n:0,miss:0};const c=CAST;if(ok){c.n++;c.miss=0}else{c.miss++;if(!c.m)c.n=0}
+  if(mask&&(c.m||c.n>3)){if(!c.m)c.z=fine();c.m=mask}if(!c.m)return null;c.k=lim(c.k+(c.miss>(mask?45:18)?-.08:.12));if(!c.k){c.m=null;c.n=0;return null}return c}
 function renderTx(cv,src,sw,sh,mir,area,snap){
-  const set=activeSet(),col=colNow(),[cols,rows,cw,ch]=grid(sw,sh,area);
-  const W=cw*cols,H=ch*rows, A=atlas(cw,ch,set,col);
+  const set=activeSet(),col=colNow();let[cols,rows,cw,ch]=grid(sw,sh,area);
+  const W=cw*cols,H=ch*rows,who=cast(src,mir,snap);if(who){cw=Math.max(4,Math.round(cw*who.z));ch=Math.round(cw/set.a);cols=Math.floor(W/cw);rows=Math.floor(H/ch)}   // 그림 크기는 그대로 두어야 영상 도중에 사람이 나와도 됨
+  const mx=W-cols*cw>>1,my=H-rows*ch>>1,A=atlas(cw,ch,set,col);
   const inks=[[0,.42],[0,.62],[0,.85],[0,1],[.12,1],[.24,1]].map(([p,q])=>atlas(cw,ch,set,{...col,b:blend(col.b,col.i,p),i:blend(col.b,col.i,q)}).px);
   const {im,L:raw}=sample(src,cols,rows,mir),d=im.data,N=cols*rows,L=local(raw,cols,rows,.45);levels(L,snap);
   const light=parseInt(col.b.slice(1,3),16)>128, con=S.con/100, map=new Uint8ClampedArray(256);
   for(let v=0;v<256;v++){let t=(Math.max(0,(v-lo)/(hi-lo))*ev()-.5)*con+.5; map[v]=255*(light?1-t:t)}
+  let M=null,P=null;if(who){const mk0=mask;mask=who.m;P=personGrid(cols,rows);const O=ovals(faces,cols,rows),F=keepBuf('fL',Uint8Array,cols,rows),Q=keepBuf('fP',Uint8Array,cols,rows);const S1=box(raw,cols,rows,Math.max(2,Math.round(cols/36)),'fB');for(let i=0;i<N;i++){F[i]=lim(raw[i]+(raw[i]-S1[i])*1.1,0,255);Q[i]=P[i]*255}
+    const T=faceTone(F,cols,rows,O,.64,snap,P),near=box(Q,cols,rows,Math.max(3,Math.round(cols/9)),'fN');mask=mk0;M=keepBuf('fM',Uint8Array,cols,rows);
+    for(let i=0;i<N;i++){const p=P[i],v=T[i]*(p+(1-p)*(.12+.5*near[i]/255));M[i]=map[L[i]]*(1-who.k)+(light?1-v:v)*255*who.k}}
+  const tone=i=>M?M[i]:map[L[i]];
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   const x=cv.getContext('2d'); if(!buf||buf.width!==W||buf.height!==H)buf=x.createImageData(W,H);
-  const o=new Uint32Array(buf.data.buffer),{px,lut}=A,cell=cw*ch,idx=new Uint8Array(N);
+  const o=new Uint32Array(buf.data.buffer),org=my*W+mx,{px,lut}=A,cell=cw*ch,idx=new Uint8Array(N);
+  if(who)o.fill(u32(col.b));
   for(let r=0,i=0;r<rows;r++)for(let c=0;c<cols;c++,i++){
-    const t=map[L[i]],hot=t<160||r<1||r>rows-2||c<1||c>cols-2?0:(map[L[i-1]]>150)+(map[L[i+1]]>150)+(map[L[i-cols]]>150)+(map[L[i+cols]]>150),px=inks[t<60?0:t<110?1:t<160?2:hot<3?3:t<210?4:5];let q=(idx[i]=lut[t])*cell,p=r*ch*W+c*cw;
+    const t=tone(i),hot=t<160||r<1||r>rows-2||c<1||c>cols-2?0:(tone(i-1)>150)+(tone(i+1)>150)+(tone(i-cols)>150)+(tone(i+cols)>150),px=inks[t<60?0:t<110?1:t<160?2:hot<3?3:t<210?4:5];let q=(idx[i]=lut[t])*cell,p=org+r*ch*W+c*cw;
     for(let y=0;y<ch;y++,p+=W-cw)for(let z=0;z<cw;z++)o[p++]=px[q++];
   }
   const extra=new Map();
   if(S.star){sky(raw,cols,rows,snap);const sp=lut[0],K=atlas(cw,ch,{c:' ·+*|-',a:set.a},col),G=[...' ·+*|-'];
-    const at=(c,r,g)=>{const k=K.cs.indexOf(g)*cell;extra.set(r*cols+c,g);if(col.id==='color'){const p=(r*cols+c)*4;d[p]=d[p+1]=d[p+2]=255}for(let y=0;y<ch;y++)o.set(K.px.subarray(k+y*cw,k+(y+1)*cw),(r*ch+y)*W+c*cw)};
-    stars(idx.map(v=>v===sp?0:1),cols,rows,(c,r,k)=>{at(c,r,k===2?'*':k?'+':'·');if(k===2){at(c-1,r,'-');at(c+1,r,'-');at(c,r-1,'|');at(c,r+1,'|')}},null,9)}
+    const at=(c,r,g)=>{const k=K.cs.indexOf(g)*cell;extra.set(r*cols+c,g);if(col.id==='color'){const p=(r*cols+c)*4;d[p]=d[p+1]=d[p+2]=255}for(let y=0;y<ch;y++)o.set(K.px.subarray(k+y*cw,k+(y+1)*cw),org+(r*ch+y)*W+c*cw)};
+    stars(idx.map(v=>v===sp?0:1),cols,rows,(c,r,k)=>{at(c,r,k===2?'*':k?'+':'·');if(k===2){at(c-1,r,'-');at(c+1,r,'-');at(c,r-1,'|');at(c,r+1,'|')}},P?(c,r)=>P[r*cols+c]<.2:null,9)}
   x.putImageData(buf,0,0);
   if(colNow().id==='color'){
     for(let p=0;p<d.length;p+=4){const m=Math.max(d[p],d[p+1],d[p+2],1),g=(95+m*.63)/m;d[p]*=g;d[p+1]*=g;d[p+2]*=g}
-    sx.putImageData(im,0,0); x.globalCompositeOperation='multiply';x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,W,H);x.globalCompositeOperation='source-over';
+    sx.putImageData(im,0,0); x.globalCompositeOperation='multiply';x.imageSmoothingEnabled=false;x.drawImage(sm,mx,my,cols*cw,rows*ch);x.globalCompositeOperation='source-over';
   }
   return ()=>{let t='';for(let r=0,i=0;r<rows;r++){let l='';for(let c=0;c<cols;c++,i++)l+=extra.get(i)||A.cs[idx[i]];t+=l.trimEnd()+'\n'}return t};
 }

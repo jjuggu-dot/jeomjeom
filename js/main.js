@@ -49,7 +49,7 @@ $('on').onclick=()=>$('shot').onclick();
 $('back').onclick=()=>{if(conv)conv.off=true;else{if(work)busy=work=false;leave()}};
 let autoFc=false;
 $('flip').onclick=async()=>{front=!front;ZOOM=1;stream?.getTracks().forEach(t=>t.stop());await live();if(src.k!=='live')return;
-  if(front&&S.kind!=='fc'&&S.kind!=='lk'&&S.mode!=='pile'){autoFc=true;set('kind','fc');say('셀카라서 인물 효과로 바꿨어요',2500)}else if(!front&&autoFc&&S.kind==='fc'){autoFc=false;set('kind',S.land)}};
+  if(front&&S.kind!=='fc'&&S.kind!=='lk'&&!folk()&&S.mode!=='pile'){autoFc=true;set('kind','fc');say('셀카라서 인물 효과로 바꿨어요',2500)}else if(!front&&autoFc&&S.kind==='fc'){autoFc=false;set('kind',S.land)}};
 $('pick').onclick=()=>$('fAny').click();
 for(const i of['fAny','fPho','fVid'])$(i).onchange=e=>{const f=[...e.target.files];if(S.mode==='pile'&&f.some(v=>v.type.startsWith('image')))pileFiles(f);else load(f[0]);e.target.value=''};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return stop();awake(want);if(src.k==='live'&&!made){if(camLost())live();else cam.play().catch(()=>{})}});
@@ -93,9 +93,9 @@ function tile(box,v,name,o,pic=ball){
   S={...S,con:115,star:false,ev:0,hue:0,...o};if(o.col)S.colF=o.col;faceFix=[{x:.5,y:.5,s:.52}];render(c,pic,112,112,false,112*112,true);faceFix=null;faces=keepF;S=keepS;LK=keepL;lo=a;hi=z;return c}
 // 효과 목록. 같은 점무늬 공이 효과마다 어떻게 변하는지 보여 줌(assets/fx.png에 BALLS 순서로 한 줄). 인물 효과만 아이콘
 const BALLS=['check','bayer','basic','fine','han','num','code','own','xray','cut','cyan','glitch','blur',
-  'dream','frost','flower','strip','text','scan','tiles','trail'];   // 둘째 줄은 블러와 글리치의 종류
+  'dream','frost','flower','strip','text','drip','tiles','trail','pencil'];   // 둘째 줄은 블러와 글리치의 종류
 function fxTile(v,name,box='sets'){const k=v.split(':')[1],n=BALLS.indexOf(k),b=document.createElement('button'),i=document.createElement('i'),l=document.createElement('span');b.className='tile';b.dataset.v=v;
-  if(n<0)i.innerHTML=pix(FXI[k].split('/'),2);else i.style.cssText=`background:url(assets/fx.png?v=7) ${-66*n}px 0/${66*BALLS.length}px 66px`;l.textContent=name;b.append(i,l);$(box).append(b)}
+  if(n<0)i.innerHTML=pix(FXI[k].split('/'),2);else i.style.cssText=`background:url(assets/fx.png?v=8) ${-66*n}px 0/${66*BALLS.length}px 66px`;l.textContent=name;b.append(i,l);$(box).append(b)}
 for(const[p,o]of[['pat',PATS],['set',SETS],['face',FACES],['look',LOOKS]])for(const[k,v]of Object.entries(o))fxTile(p+':'+k,v.n);
 const made1={};function kindTiles(look){if(made1[look])return;made1[look]=true;for(const[k,v]of Object.entries(SUBS[look]))fxTile(look+':'+k,v.n,'kinds')}
 for(const[k,v]of Object.entries(COLS))if((k==='cherry'||k==='color')&&$('cols').append(document.createElement('hr')),1)tile('cols','col:'+k,v.n,{kind:'px',pat:'bayer',col:k,det:14});
