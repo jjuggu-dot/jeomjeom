@@ -117,4 +117,8 @@ const more=()=>document.querySelectorAll('.strip').forEach(e=>e.classList.toggle
 $('mode').onclick=e=>{const b=e.target.closest('button');if(b&&Date.now()-swiped>400)set('mode',b.dataset.m)};
 $('own').value=S.own;$('own').oninput=e=>set('own',e.target.value);
 playDemo();ui();
+// 새 버전 확인: 열 때와 다른 앱에서 돌아올 때, 기억해 둔 파일이 아니라 서버의 index.html에서 ?v= 숫자를 읽음. 더 새로우면 그 주소로 다시 엶. 찍거나 고르는 중에는 건드리지 않음
+const verOf=t=>+(t.match(/[?&]v=(\d+)/)||[])[1]||0,idle=()=>!document.hidden&&!made&&!rec&&!conv&&!work&&!busy&&!cnt&&!open&&!PILE.shots.length&&!BLUE.shots.length;let verAt=0;
+async function fresh(){if(Date.now()-verAt<15000)return;verAt=Date.now();try{const t=await(await fetch('./?t='+verAt,{cache:'no-store'})).text(),n=verOf(t.match(/js\/main\.js\?v=\d+/)?.[0]||'');if(n>verOf(VER)&&n>verOf(location.search)&&idle())location.replace('./?v='+n+location.hash)}catch{}}
+fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});
 requestAnimationFrame(tick);

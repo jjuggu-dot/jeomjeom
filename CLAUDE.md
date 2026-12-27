@@ -11,7 +11,7 @@
 - https://jjuggu-dot.github.io/jeomjeom/ (GitHub Pages, 공개 저장소 `jjuggu-dot/jeomjeom`의 `main`)
 - 이 컴퓨터에는 git이 없어 GitHub 웹에서 파일을 올림. 고친 파일을 저장소의 같은 폴더에 다시 올리면 잠시 뒤 주소에 반영됨
 
-- 브라우저가 옛 파일을 10분쯤 기억하므로, js나 css를 고쳐 올릴 때마다 `index.html`의 `?v=` 숫자를 모두 하나 올리기(지금 22). 일꾼 파일은 `VER`로 따라감. 올리기 전에 색 견본이 서로 다른지도 눈으로 확인
+- 브라우저가 옛 파일을 10분쯤 기억하므로, js나 css를 고쳐 올릴 때마다 `index.html`의 `?v=` 숫자를 모두 하나 올리기(지금 23). 앱은 열 때와 돌아올 때 `fresh`(`main.js`)가 서버의 숫자를 읽어 더 새로우면 스스로 다시 엶. 일꾼 파일은 `VER`로 따라감. 올리기 전에 색 견본이 서로 다른지도 눈으로 확인
 
 ## 구조
 - 스크립트는 `face → effects → looks → glass → fx → ui → video → main` 순서로 불러오고, 전역 변수를 함께 씀. 순서를 바꾸면 안 됨. 그 앞에 `mask.js`(윤곽 계산)를 불러옴
