@@ -194,7 +194,8 @@ function renderPx(cv,src,sw,sh,mir,area,snap){
   if(S.star){sky(raw,w,h,snap);const D=new Uint8Array(N);for(let i=0;i<N;i++)D[i]=rgb?(V[i]>.12?1:0):pat==='bayer'?(V[i]>.13?1:0):lv[i]?1:0;
     const on=starPix(w,i=>{if(rgb){d[i*4]=d[i*4+1]=d[i*4+2]=255}else{lv[i]=n;soft[i]=0}});
     stars(D,w,h,(x,y,k)=>{if(rgb||pat==='bayer')for(let b=-k-1;b<=k+1;b++)for(let a=-k-1;a<=k+1;a++){const j=(y+b)*w+x+a;lv[j]=0;if(rgb)d[j*4]=d[j*4+1]=d[j*4+2]=8}on(x,y,k)})}
-  if(two){const[lo2,hi2]=[col.b,col.i],mid=u32(blend(lo2,hi2,.42)),line=u32(blend(lo2,hi2,.66));for(let i=0;i<N;i++)o[i]=lv[i]&&soft[i]?soft[i]>1?line:mid:pal[lv[i]]}   // 이어진 윤곽선은 외톨이 점보다 밝게else if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
+  // 이어진 윤곽선(soft 2)은 외톨이 점보다 밝게
+  if(two){const[lo2,hi2]=[col.b,col.i],mid=u32(blend(lo2,hi2,.42)),line=u32(blend(lo2,hi2,.66));for(let i=0;i<N;i++)o[i]=lv[i]&&soft[i]?soft[i]>1?line:mid:pal[lv[i]]}else if(!rgb)for(let i=0;i<N;i++)o[i]=pal[lv[i]];
   sx.putImageData(im,0,0);if(cv.width!==w*z||cv.height!==h*z){cv.width=w*z;cv.height=h*z}
   const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sm,0,0,w*z,h*z);
   return braille(lv,w,h,rgb?1:(n+1)/2);
