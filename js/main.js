@@ -9,6 +9,7 @@ $('shot').onclick=()=>{
 // 누르는 동안 셔터가 노랗게. 짧게 톡 쳐도 보이도록 조금 더 남겨 둠
 {const b=$('shot');let t=0;const off=()=>{clearTimeout(t);t=setTimeout(()=>b.classList.remove('hit'),140)};b.addEventListener('pointerdown',()=>{clearTimeout(t);b.classList.add('hit')});for(const e of['pointerup','pointercancel','pointerleave'])b.addEventListener(e,off)}
 let ctm=0;const cancel=()=>{clearTimeout(ctm);cnt=0;$('cnt').hidden=true;ui()};
+$('gear').onclick=()=>{menu=!menu;ui()};
 $('tim').onclick=()=>{S.timer={0:3,3:10,10:0}[S.timer]??0;keep();ui();say(S.timer?`${S.timer}초 뒤에 찍어요`:'타이머를 껐어요',1500)};
 $('fit').onclick=()=>{S.ratio={full:'3:4','3:4':'1:1'}[S.ratio]||'full';keep();ui()};
 $('snd').onclick=()=>{const e=$('out').querySelector('video');if(!e)return;e.muted=!e.muted;e.play().catch(()=>{});$('snd').innerHTML=pix(ICON[e.muted?'mute':'spk'].split('/'),1)};
@@ -26,7 +27,7 @@ $('levelBtn').onclick=async()=>{
   S.level=!S.level;keep();ui();say(S.level?'수평이 맞으면 선이 초록색이 돼요':'수평계를 껐어요',S.level?2200:1200)};
 if(S.level){if(needAsk)S.level=false;else addEventListener('deviceorientation',tilt)}   // 아이폰은 열 때마다 센서 권한을 다시 받아야 함
 let swiped=0;
-const MODES=['photo','video','pile'],turn=d=>{const m=MODES[Math.min(2,Math.max(0,MODES.indexOf(S.mode)+d))];if(m!==S.mode)set('mode',m)};
+const MODES=['video','photo','pile'],turn=d=>{const m=MODES[Math.min(2,Math.max(0,MODES.indexOf(S.mode)+d))];if(m!==S.mode)set('mode',m)};
 const sheet=o=>{if(o&&(pileOn()||blueOn()&&BLUE.shots.length))return;if(open!==o){open=o;ui();if(o)seek()}},seek=()=>document.querySelectorAll('.strip:not([hidden]) .tile[aria-pressed=true]').forEach(b=>b.parentNode.scrollLeft=b.offsetLeft-b.parentNode.offsetLeft-140);
 // 화면을 누른 채 위아래로 끌면 노출, 좌우로 천천히 끌면 대비, 빠르게 휙 넘기면 비디오와 사진 전환. 두 손가락을 벌리면 확대, 두 번 톡톡 치면 원래대로. 맨 아래에서 위로 밀면 효과 창
 {const el=$('scr'),hud=(k,v)=>{if(k==='zoom'){$('hud').hidden=false;$('hud').className='z';$('hudT').textContent=v.toFixed(1)+'×';clearTimeout(hud.t);hud.t=setTimeout(()=>$('hud').hidden=true,900);return}const a=k==='ev'?-100:50,z=k==='ev'?100:220,f=(v-a)/(z-a)*100;$('hud').hidden=false;$('hud').className=k==='ev'?'v':'h';$('hudT').textContent=k==='ev'?`노출 ${v>0?'+':''}${v}`:`대비 ${v-115>0?'+':''}${v-115}`;const i=$('hud').querySelector('i');i.style.cssText=k==='ev'?`top:${100-f}%`:`left:${f}%`;clearTimeout(hud.t);hud.t=setTimeout(()=>$('hud').hidden=true,900)};
@@ -38,7 +39,7 @@ el.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerI
   if(p.k==='open'||p.k==='con'&&e.timeStamp-p.t<240&&!made&&!open&&!rec)return;let v=p.k==='ev'?p.ev-y/innerHeight*230:p.con+x/innerWidth*150,[a,z,m]=p.k==='ev'?[-100,100,0]:[50,220,115];v=Math.round(Math.min(z,Math.max(a,v)));if(Math.abs(v-m)<4)v=m;if(pileOn()||src.blue)return;if(v!==S[p.k])soon(p.k,v);hud(p.k,v)});
 el.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(pinch){pinch=null;return ui()}if(!p)return;const q=p;p=null;if(q.k==='open')return sheet(true);
   const fx=e.clientX-q.x0;if(q.k==='con'&&!made&&!open&&!rec&&e.timeStamp-q.t<320&&Math.abs(fx)>40){S.con=q.con;$('hud').hidden=true;return turn(fx<0?1:-1)}if(q.k||rec||e.timeStamp-q.t>350)return;
-  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM!==baseZoom()){S.ev=0;wideT++;ZOOM=baseZoom();set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(open)sheet(false);else{const r=spotOf(e);if(r)pickAt(...r)}});
+  if(Date.now()-tap<320){tap=0;if(S.ev||S.con!==115||ZOOM!==baseZoom()){S.ev=0;wideT++;ZOOM=baseZoom();set('con',115);say('노출, 대비, 확대를 되돌렸어요',1500)}return}tap=Date.now();if(menu){menu=false;ui()}else if(open)sheet(false);else{const r=spotOf(e);if(r)pickAt(...r)}});
 // 누른 자리를 사진 안의 자리(0~1)로 바꿈
 function spotOf(e){const im=$('out').firstElementChild,done=made&&!stale;if(done&&im?.tagName!=='IMG')return null;const b=(done?im:el).getBoundingClientRect(),v=$('view'),w=done?im.naturalWidth:v.width,h=done?im.naturalHeight:v.height,full=!done&&v.classList.contains('fill'),s=(full?Math.max:Math.min)(b.width/w,b.height/h),x=(e.clientX-b.left-(b.width-w*s)/2)/(w*s),y=(e.clientY-b.top-(b.height-h*s)*(full||done?.5:.32))/(h*s);return x>0&&y>0&&x<1&&y<1?[x,y]:null}
 }
@@ -56,7 +57,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)return stop
 // 컴퓨터 단축키: 스페이스 촬영, F 앞뒤 전환, E 효과, T 타이머, Esc 닫기. 화면에 보이는 버튼만 눌림
 document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const a=document.activeElement;if(a?.matches('input:not([type=range])')||e.code==='Space'&&a?.matches('button:focus-visible'))return;
   const hit=i=>{const b=$(i);if(b.offsetParent&&getComputedStyle(b).visibility!=='hidden'){e.preventDefault();b.click()}};
-  if(e.code==='Escape')return open?sheet(false):hit('back');if(e.code==='KeyE'&&open)return sheet(false);const i={Space:'shot',KeyF:'flip',KeyE:'fx',KeyT:'tim'}[e.code];if(i)hit(i)});
+  if(e.code==='Escape')return open?sheet(false):hit('back');if(e.code==='KeyE'&&open)return sheet(false);const i={Space:'shot',KeyF:'flip',KeyE:'fx',KeyT:'tim'}[e.code];if(i==='tim'&&$('gear').offsetParent)$('tim').click();else if(i)hit(i)});
 
 // ---------- 저장 ----------
 let dl=null;
